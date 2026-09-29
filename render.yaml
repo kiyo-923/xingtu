@@ -1,0 +1,33 @@
+# Render Blueprint —— 星途博客
+# 方案：PostgreSQL（免费）+ Web Service（免费）
+#   · 数据库持久化在 Postgres，数据永久保存
+#   · uploads 在免费 Web 上为 ephemeral：默认头像（public/avatars/*.svg）随代码持久；
+#     用户上传的自定义头像在重启后需重新上传。
+#   · 免费 Web 会在 15 分钟无活动后休眠，首次唤醒约需 30-50 秒。
+
+services:
+  - type: postgres
+    name: xingtu-db
+    plan: free
+    ipAllowList: []        # 允许 Render 内部服务访问
+
+  - type: web
+    name: xingtu
+    runtime: node
+    plan: free
+    region: singapore      # 新加坡节点，离国内较近
+    buildCommand: npm install && npm run build
+    startCommand: cd backend && npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateRandomValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: xingtu-db
+          property: connectionString
+      - key: CLIENT_URL
+        value: https://xingtu.onrender.com   # 部署后改成你的实际域名

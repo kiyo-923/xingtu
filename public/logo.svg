@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <!-- 深空背景：靛蓝→紫→品红 -->
+    <linearGradient id="xt-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1e3a8a"/>
+      <stop offset="0.5" stop-color="#5b21b6"/>
+      <stop offset="1" stop-color="#be185d"/>
+    </linearGradient>
+    <!-- 流星本体：金→白 -->
+    <linearGradient id="xt-star" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fde047"/>
+      <stop offset="1" stop-color="#ffffff"/>
+    </linearGradient>
+    <!-- 拖尾渐变 -->
+    <linearGradient id="xt-trail" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.6" stop-color="#fbbf24" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.95"/>
+    </linearGradient>
+    <!-- 发光滤镜 -->
+    <filter id="xt-glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="1.8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="xt-glow-sm" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="0.8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <!-- 圆角裁切 -->
+    <clipPath id="xt-clip">
+      <rect width="64" height="64" rx="16"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#xt-clip)">
+    <!-- 深空背景 -->
+    <rect width="64" height="64" fill="url(#xt-bg)"/>
+
+    <!-- 暗角星云 -->
+    <circle cx="14" cy="50" r="18" fill="#312e81" opacity="0.4"/>
+    <circle cx="52" cy="14" r="14" fill="#831843" opacity="0.35"/>
+
+    <!-- 背景小星点 -->
+    <circle cx="12" cy="18" r="1" fill="#ffffff" opacity="0.8"/>
+    <circle cx="22" cy="8" r="0.7" fill="#ffffff" opacity="0.6"/>
+    <circle cx="50" cy="44" r="1.2" fill="#ffffff" opacity="0.7"/>
+    <circle cx="56" cy="30" r="0.6" fill="#fde047" opacity="0.8"/>
+    <circle cx="44" cy="52" r="0.8" fill="#ffffff" opacity="0.5"/>
+    <circle cx="18" cy="44" r="0.5" fill="#ffffff" opacity="0.4"/>
+    <circle cx="34" cy="14" r="0.6" fill="#ffffff" opacity="0.6"/>
+
+    <!-- 流星拖尾（从右下到左上的渐变光带） -->
+    <path d="M48 48 Q 36 36 20 16" fill="none" stroke="url(#xt-trail)" stroke-width="4.5" stroke-linecap="round" opacity="0.85"/>
+    <path d="M44 50 Q 33 39 18 19" fill="none" stroke="url(#xt-trail)" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+
+    <!-- 主流星：四角星（金色发光） -->
+    <g filter="url(#xt-glow)">
+      <path d="M18 10 L20.5 17 L27.5 19.5 L20.5 22 L18 29 L15.5 22 L8.5 19.5 L15.5 17 Z"
+            fill="url(#xt-star)"/>
+    </g>
+
+    <!-- 辅星：小四角星 -->
+    <g filter="url(#xt-glow-sm)">
+      <path d="M46 24 L47.2 27 L50.2 28.2 L47.2 29.4 L46 32.4 L44.8 29.4 L41.8 28.2 L44.8 27 Z"
+            fill="#fde047" opacity="0.9"/>
+    </g>
+
+    <!-- 微光点 -->
+    <circle cx="38" cy="34" r="1.5" fill="#ffffff" opacity="0.6" filter="url(#xt-glow-sm)"/>
+  </g>
+
+  <!-- 外边框微光 -->
+  <rect width="64" height="64" rx="16" fill="none" stroke="#ffffff" stroke-opacity="0.15" stroke-width="1"/>
+</svg>
