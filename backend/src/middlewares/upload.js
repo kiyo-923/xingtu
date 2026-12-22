@@ -20,12 +20,13 @@ const storage = multer.diskStorage({
   },
 });
 
-const allowed = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg']);
+// 头像允许的扩展名：不含 svg，避免同源直出带脚本的矢量图
+const allowed = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp']);
 
 function fileFilter(req, file, cb) {
   const ext = path.extname(file.originalname).toLowerCase();
   if (!allowed.has(ext)) {
-    return cb(new Error('仅支持 JPG/PNG/GIF/WEBP/SVG 格式图片'));
+    return cb(new Error('仅支持 JPG/PNG/GIF/WEBP 格式图片'));
   }
   cb(null, true);
 }
@@ -38,8 +39,8 @@ export const avatarUpload = multer({
 
 // 媒体文件上传（图片/文档/视频/音频）
 const mediaAllowed = new Set([
-  // 图片
-  '.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg', '.bmp',
+  // 图片（不含 svg：同源直出可执行脚本）
+  '.jpg', '.jpeg', '.png', '.gif', '.webp', '.bmp',
   // 文档
   '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.txt', '.md',
   // 压缩包

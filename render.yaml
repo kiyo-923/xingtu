@@ -16,8 +16,9 @@ services:
     runtime: node
     plan: free
     region: singapore      # 新加坡节点，离国内较近
-    buildCommand: npm install && npm run build
-    startCommand: cd backend && npm start
+    buildCommand: npm install && npm run build && cd backend && npm install
+    # 首次部署时数据库为空，seed 负责初始化管理员/分类/示例内容；脚本全部使用 findOrCreate，可重复执行
+    startCommand: cd backend && npm run seed && npm start
     healthCheckPath: /health
     autoDeploy: true
     envVars:

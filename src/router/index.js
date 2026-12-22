@@ -5,9 +5,9 @@ const routes = [
   { path: '/', name: 'home', component: () => import('@/views/HomeView.vue') },
   { path: '/articles', name: 'articles', component: () => import('@/views/ArticlesView.vue') },
   { path: '/article/:idOrSlug', name: 'article-detail', component: () => import('@/views/ArticleDetailView.vue') },
+  { path: '/series/:idOrSlug', name: 'series-detail', component: () => import('@/views/SeriesDetailView.vue') },
   { path: '/categories', name: 'categories', component: () => import('@/views/CategoriesView.vue') },
   { path: '/category/:slug', name: 'category-detail', component: () => import('@/views/CategoryDetailView.vue') },
-  { path: '/tags', name: 'tags', component: () => import('@/views/TagsView.vue') },
   { path: '/tags/:slug', name: 'tag-detail', component: () => import('@/views/TagDetailView.vue') },
   { path: '/resources', name: 'resources', component: () => import('@/views/ResourcesView.vue') },
   { path: '/gallery', name: 'gallery', component: () => import('@/views/GalleryView.vue') },
@@ -26,15 +26,26 @@ const routes = [
   {
     path: '/admin',
     component: () => import('@/layouts/AdminLayout.vue'),
-    meta: { auth: true, role: ['admin', 'author'] },
+    meta: { auth: true },
     children: [
       { path: '', redirect: '/admin/dashboard' },
       { path: 'dashboard', component: () => import('@/views/admin/DashboardView.vue') },
       { path: 'articles', component: () => import('@/views/admin/ArticlesAdminView.vue') },
+      { path: 'article-comments', component: () => import('@/views/admin/MyCommentsView.vue') },
       { path: 'article/new', component: () => import('@/views/admin/ArticleEditView.vue') },
       { path: 'article/:id/edit', component: () => import('@/views/admin/ArticleEditView.vue') },
-      { path: 'categories', component: () => import('@/views/admin/CategoriesAdminView.vue') },
-      { path: 'roadmaps', component: () => import('@/views/admin/RoadmapsAdminView.vue') },
+      { path: 'categories', component: () => import('@/views/admin/CategoriesAdminView.vue'), meta: { role: ['admin'] } },
+      { path: 'roadmaps', component: () => import('@/views/admin/RoadmapsAdminView.vue'), meta: { role: ['admin'] } },
+      { path: 'users', component: () => import('@/views/admin/UsersAdminView.vue'), meta: { role: ['admin'] } },
+      { path: 'review', component: () => import('@/views/admin/ReviewAdminView.vue'), meta: { role: ['admin'] } },
+      { path: 'tags', component: () => import('@/views/admin/TagsAdminView.vue'), meta: { role: ['admin'] } },
+      { path: 'comments', component: () => import('@/views/admin/CommentsAdminView.vue'), meta: { role: ['admin'] } },
+      { path: 'media', component: () => import('@/views/admin/MediaAdminView.vue'), meta: { role: ['admin'] } },
+      { path: 'series', component: () => import('@/views/admin/SeriesAdminView.vue'), meta: { role: ['admin'] } },
+      { path: 'galleries', component: () => import('@/views/admin/GalleriesAdminView.vue'), meta: { role: ['admin'] } },
+      { path: 'resources', component: () => import('@/views/admin/ResourcesAdminView.vue'), meta: { role: ['admin'] } },
+      { path: 'settings', component: () => import('@/views/admin/SettingsAdminView.vue'), meta: { role: ['admin'] } },
+      { path: 'announcements', component: () => import('@/views/admin/AnnouncementsAdminView.vue'), meta: { role: ['admin'] } },
     ],
   },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue') },
@@ -43,7 +54,13 @@ const routes = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
-  scrollBehavior: () => ({ top: 0 }),
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) return savedPosition;
+    if (to.hash) {
+      return { el: to.hash, top: 90, behavior: 'smooth' };
+    }
+    return { top: 0 };
+  },
 });
 
 router.beforeEach(async (to) => {

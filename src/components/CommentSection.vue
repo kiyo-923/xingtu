@@ -1,6 +1,6 @@
 <template>
   <section class="mt-12">
-    <h2 class="text-xl font-bold mb-4">评论 ({{ comments.length }})</h2>
+    <h2 class="text-xl font-bold mb-4">评论 ({{ totalCount }})</h2>
 
     <div v-if="userStore.isLoggedIn" class="mb-6">
       <textarea v-model="content" rows="3" placeholder="写下你的想法..."
@@ -19,113 +19,113 @@
     <div v-else-if="!comments.length" class="text-center py-8 text-gray-400">暂无评论，来抢沙发~</div>
     <div v-else class="space-y-4">
       <div v-for="c in comments" :key="c.id" class="border-b border-gray-100 dark:border-gray-800 pb-4">
-        <!-- 主评论 -->
-        <CommentItem :comment="c" @reply="startReply" @delete="del" />
-
-        <!-- 回复列表（盖楼） -->
-        <div v-if="c.replies?.length" class="mt-3 ml-8 pl-4 border-l-2 border-gray-100 dark:border-gray-800 space-y-3">
-          <div v-for="r in c.replies" :key="r.id">
-            <CommentItem :comment="r" :reply-to="c.user" @reply="startReply" @delete="del" />
-          </div>
-        </div>
-
-        <!-- 内联回复框 -->
-        <div v-if="replyTarget === c" class="mt-3 ml-8">
-          <textarea v-model="replyContent" rows="2"
-            :placeholder="`回复 @${c.user?.nickname || c.user?.username}...`"
-            class="input resize-none text-sm"></textarea>
-          <div class="mt-1.5 flex justify-end gap-2">
-            <button class="btn-ghost text-xs" @click="cancelReply">取消</button>
-            <button class="btn-primary text-xs" :disabled="!replyContent.trim()" @click="submitReply(c)">回复</button>
-          </div>
-        </div>
-
-        <!-- 回复的回复：内联框 -->
-        <div v-for="r in (c.replies || [])" :key="'reply-box-' + r.id">
-          <div v-if="replyTarget?.id === r.id" class="mt-2 ml-8 pl-4">
-            <textarea v-model="replyContent" rows="2"
-              :placeholder="`回复 @${r.user?.nickname || r.user?.username}...`"
-              class="input resize-none text-sm"></textarea>
-            <div class="mt-1.5 flex justify-end gap-2">
-              <button class="btn-ghost text-xs" @click="cancelReply">取消</button>
-              <button class="btn-primary text-xs" :disabled="!replyContent.trim()" @click="submitReply(r, c.id)">回复</button>
-            </div>
-          </div>
-        </div>
+        <CommentItem :comment="c" :article-id="articleId" :article-author-id="authorId" :depth="0" @refresh="load" @delete="del" />
       </div>
     </div>
   </section>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { commentApi } from '@/api';
-import { fromNow } from '@/utils/format';
 import { useUserStore } from '@/stores/user';
 import CommentItem from './CommentItem.vue';
+import { messageAlert, messageConfirm } from '@/composables/useMessage';
+import { useOperationGuard } from '@/composables/useOperationGuard';
 
-const props = defineProps({ articleId: { type: Number, required: true } });
+const props = defineProps({
+  articleId: { type: Number, required: true },
+  authorId: { type: Number, default: null },
+});
 const userStore = useUserStore();
+const route = useRoute();
+const { guardWrite } = useOperationGuard();
 const comments = ref([]);
 const content = ref('');
 const loading = ref(true);
 const submitting = ref(false);
-const replyTarget = ref(null);
-const replyContent = ref('');
+
+const totalCount = computed(() => {
+  let n = 0;
+  const walk = (list) => { for (const c of list) { n += 1; if (c.replies?.length) walk(c.replies); } };
+  walk(comments.value);
+  return n;
+});
 
 async function load() {
   loading.value = true;
   try {
     comments.value = await commentApi.listByArticle(props.articleId);
   } finally {
+    // 注意：列表位于 v-else 分支，必须先把 loading 置为 false，DOM 才会渲染
     loading.value = false;
   }
+  await nextTick();
+  scheduleScrollToHash();
 }
 
+let highlightTimer = null;
+let scrollTimer = null;
+
+function highlightComment(el) {
+  // 先移除并强制重排，保证同一评论被再次定位时动画可以重新播放
+  el.classList.remove('comment-highlight');
+  void el.offsetWidth;
+  el.classList.add('comment-highlight');
+  if (highlightTimer) clearTimeout(highlightTimer);
+  highlightTimer = setTimeout(() => el.classList.remove('comment-highlight'), 2500);
+}
+
+function scrollToHash() {
+  const id = route.hash?.replace('#', '');
+  if (!id || !id.startsWith('comment-')) return;
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  highlightComment(el);
+}
+
+// 评论抽屉有 0.25s 进入动画，等动画结束、DOM 稳定后再滚动定位；
+// 连续点击多条通知时以最后一次为准
+function scheduleScrollToHash(delay = 300) {
+  if (scrollTimer) clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(scrollToHash, delay);
+}
+
+// 已在文章页内时，点击另一条评论通知仅 hash 变化，也需要重新定位并闪烁
+watch(() => route.hash, () => nextTick(() => {
+  // 抽屉可能刚通过 v-if 打开，多等一帧确保内部列表已渲染
+  requestAnimationFrame(() => scheduleScrollToHash());
+}));
+
+onUnmounted(() => {
+  if (highlightTimer) clearTimeout(highlightTimer);
+  if (scrollTimer) clearTimeout(scrollTimer);
+});
+
 async function submit() {
+  if (!(await guardWrite('comment'))) return;
   submitting.value = true;
   try {
-    await commentApi.create({ articleId: props.articleId, content: content.value });
+    const created = await commentApi.create({ articleId: props.articleId, content: content.value });
     content.value = '';
     await load();
+    if (created?.status === 'pending') {
+      await messageAlert('评论已提交，等待作者审核通过后展示');
+    }
   } finally {
     submitting.value = false;
   }
 }
 
-function startReply(comment) {
-  replyTarget.value = comment;
-  replyContent.value = '';
-}
-
-function cancelReply() {
-  replyTarget.value = null;
-  replyContent.value = '';
-}
-
-// parentId 为根评论 ID（盖楼归属）
-async function submitReply(target, rootId) {
-  const parentId = rootId || target.id;
-  try {
-    await commentApi.create({
-      articleId: props.articleId,
-      content: replyContent.value,
-      parentId,
-    });
-    cancelReply();
-    await load();
-  } catch (e) {
-    alert(e?.message || '回复失败');
-  }
-}
-
 async function del(comment) {
-  if (!confirm('确定删除这条评论吗？')) return;
+  if (!(await messageConfirm('确定删除这条评论吗？'))) return;
   try {
     await commentApi.remove(comment.id);
     await load();
   } catch (e) {
-    alert(e?.message || '删除失败');
+    await messageAlert(e?.message || '删除失败', { type: 'error' });
   }
 }
 

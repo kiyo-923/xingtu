@@ -47,6 +47,9 @@ export async function update(req, res, next) {
   try {
     const item = await Gallery.findByPk(req.params.id);
     if (!item) return fail(res, '内容不存在', 404);
+    if (item.userId !== req.user.id && req.user.role !== 'admin') {
+      return fail(res, '无权操作', 403);
+    }
     const fields = ['title', 'type', 'url', 'cover', 'description', 'duration', 'sortOrder'];
     for (const f of fields) {
       if (req.body[f] !== undefined) item[f] = req.body[f];
@@ -60,6 +63,9 @@ export async function destroy(req, res, next) {
   try {
     const item = await Gallery.findByPk(req.params.id);
     if (!item) return fail(res, '内容不存在', 404);
+    if (item.userId !== req.user.id && req.user.role !== 'admin') {
+      return fail(res, '无权操作', 403);
+    }
     await item.destroy();
     ok(res, null, '删除成功');
   } catch (e) { next(e); }

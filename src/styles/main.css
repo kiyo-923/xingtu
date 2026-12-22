@@ -6,12 +6,27 @@
   html { scroll-behavior: smooth; }
   body {
     @apply text-gray-800 dark:text-gray-100;
-    background: linear-gradient(135deg, #f0abfc 0%, #c7d2fe 25%, #bae6fd 50%, #bbf7d0 75%, #fef08a 100%);
+    /* 浅蓝 → 白 渐变天空 + 20px 极淡网格（多重背景叠加） */
+    background-color: #ffffff;
+    background-image:
+      linear-gradient(rgba(0, 0, 0, 0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 0, 0, 0.02) 1px, transparent 1px),
+      linear-gradient(to bottom, #e0f2fe 0%, #ffffff 100%);
+    background-size: 20px 20px, 20px 20px, 100% 100%;
+    background-repeat: repeat, repeat, no-repeat;
+    background-position: 0 0, 0 0, 0 0;
     background-attachment: fixed;
     font-feature-settings: 'kern' 1;
   }
   .dark body {
-    background: linear-gradient(135deg, #1e1b4b 0%, #312e81 25%, #1e3a5f 50%, #134e4a 75%, #422006 100%);
+    /* 深色模式：深蓝黑渐变 + 白网格，保持同一套纹理 */
+    background-color: #111316;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+      linear-gradient(to bottom, #0f1a2b 0%, #111316 100%);
+    background-size: 20px 20px, 20px 20px, 100% 100%;
+    background-repeat: repeat, repeat, no-repeat;
     background-attachment: fixed;
   }
 }
@@ -21,30 +36,38 @@
     @apply max-w-6xl mx-auto px-4 sm:px-6 lg:px-8;
   }
   .card {
-    @apply bg-white/80 dark:bg-gray-800/80 backdrop-blur-md rounded-xl shadow-sm
-           border border-white/60 dark:border-gray-700/60
-           hover:shadow-lg hover:-translate-y-0.5 transition-all;
+    @apply bg-white dark:bg-gray-800 rounded-xl shadow
+           border border-gray-200 dark:border-gray-700
+           hover:shadow-md transition-shadow;
   }
   .btn {
     @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg
            font-medium transition-colors disabled:opacity-50;
   }
   .btn-primary {
-    @apply btn text-white hover:opacity-90 shadow-md;
-    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%);
+    @apply btn text-white bg-primary-600 hover:bg-primary-700 shadow-sm;
   }
   .btn-ghost {
-    @apply btn text-gray-600 dark:text-gray-300 hover:bg-white/50 dark:hover:bg-gray-700/50;
+    @apply btn text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/60;
   }
   .input {
-    @apply w-full px-3 py-2 rounded-lg border border-white/60 dark:border-gray-600
-           bg-white/70 dark:bg-gray-800/70 backdrop-blur focus:ring-2 focus:ring-purple-400
-           focus:border-transparent outline-none transition;
+    @apply w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-600
+           bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-400/60
+           focus:border-primary-400 outline-none transition;
   }
   .tag-pill {
     @apply inline-flex items-center px-2.5 py-0.5 text-xs rounded-full font-medium
-           bg-gradient-to-r from-indigo-100 to-pink-100 dark:from-indigo-900/40 dark:to-pink-900/40
-           text-indigo-700 dark:text-indigo-300 border border-indigo-200/50 dark:border-indigo-800/50;
+           bg-gray-100 dark:bg-gray-700/60
+           text-gray-600 dark:text-gray-300 border border-gray-200/70 dark:border-gray-600/60;
+  }
+  /* 富媒体工具栏按钮 */
+  .tool-btn {
+    @apply inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg
+           bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200
+           border border-gray-200 dark:border-gray-600
+           hover:bg-primary-50 hover:text-primary-700 hover:border-primary-200
+           dark:hover:bg-gray-700 dark:hover:text-primary-300 dark:hover:border-gray-500
+           shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed;
   }
 }
 
@@ -58,7 +81,7 @@
 .prose-content a { @apply text-primary-600 hover:underline; }
 .prose-content code:not(pre code) {
   @apply px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700
-         text-sm text-pink-600 dark:text-pink-400 font-mono;
+         text-sm text-primary-700 dark:text-primary-300 font-mono;
 }
 .prose-content pre {
   @apply my-4 p-4 rounded-lg bg-gray-50 dark:bg-gray-800 overflow-x-auto text-sm;
@@ -74,3 +97,74 @@
   @apply border border-gray-200 dark:border-gray-700 px-3 py-2 text-left;
 }
 .prose-content th { @apply bg-gray-50 dark:bg-gray-800 font-semibold; }
+
+/* 视频 / 富媒体嵌入块（B站、YouTube、原生 MP4） */
+.prose-content .video-embed {
+  @apply my-6 rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/60;
+  position: relative;
+}
+.prose-content .video-embed iframe {
+  @apply w-full;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  display: block;
+}
+.prose-content .video-embed video {
+  @apply w-full max-w-full rounded-2xl;
+  display: block;
+}
+.prose-content .video-embed__link {
+  @apply block text-xs text-center text-gray-500 hover:text-primary-600 py-2 border-t border-gray-200 dark:border-gray-700;
+}
+/* 富文本编辑器 / 详情页共用 Quill 格式 */
+/* 中文字体 */
+.ql-font-songti { font-family: SimSun, "宋体", "Noto Serif SC", serif; }
+.ql-font-heiti { font-family: SimHei, "黑体", "Noto Sans SC", sans-serif; }
+.ql-font-yahei { font-family: "Microsoft YaHei", "微软雅黑", "PingFang SC", sans-serif; }
+.ql-font-kaiti { font-family: KaiTi, "楷体", "STKaiti", serif; }
+
+/* 段落对齐 */
+.ql-align-center { text-align: center; }
+.ql-align-right { text-align: right; }
+.ql-align-justify { text-align: justify; }
+
+/* 列表缩进（最多 5 级） */
+.ql-indent-1 { padding-left: 2.5em; }
+.ql-indent-2 { padding-left: 5em; }
+.ql-indent-3 { padding-left: 7.5em; }
+.ql-indent-4 { padding-left: 10em; }
+.ql-indent-5 { padding-left: 12.5em; }
+
+/* 详情页副内容中的富文本元素 */
+.extra-content .prose-content img {
+  @apply rounded-xl my-3 mx-auto;
+  max-width: 100%;
+}
+.extra-content .prose-content pre.ql-syntax {
+  @apply rounded-xl p-4 overflow-x-auto text-sm my-4;
+  background: #1e293b;
+  color: #e2e8f0;
+}
+.extra-content .prose-content u { text-decoration: underline; }
+
+/* 通知跳转定位评论时的抖音式高亮：整块柔和背景呼吸两次后淡出（持续 2.5s） */
+.comment-highlight {
+  animation: comment-flash 2.5s ease-in-out 0s 1;
+}
+@keyframes comment-flash {
+  0% { background-color: transparent; }
+  10% { background-color: rgba(124, 58, 237, 0.34); }
+  35% { background-color: rgba(124, 58, 237, 0.1); }
+  58% { background-color: rgba(124, 58, 237, 0.3); }
+  100% { background-color: transparent; }
+}
+.dark .comment-highlight {
+  animation-name: comment-flash-dark;
+}
+@keyframes comment-flash-dark {
+  0% { background-color: transparent; }
+  10% { background-color: rgba(167, 139, 250, 0.42); }
+  35% { background-color: rgba(167, 139, 250, 0.12); }
+  58% { background-color: rgba(167, 139, 250, 0.36); }
+  100% { background-color: transparent; }
+}

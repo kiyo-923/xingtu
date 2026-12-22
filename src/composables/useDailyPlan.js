@@ -11,6 +11,34 @@ export function dayKey(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+// 历史记录分组方式：按天 / 按周 / 按月
+export const GROUP_MODES = [
+  { value: 'day', label: '按天' },
+  { value: 'week', label: '按周' },
+  { value: 'month', label: '按月' },
+];
+const MODE_KEY = 'xingtu_plan_group_mode';
+
+// 以周一为一周的起始，返回该周周一的 dayKey
+export function weekKey(d = new Date()) {
+  const date = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const day = date.getDay(); // 0=周日
+  const diff = day === 0 ? -6 : 1 - day; // 回退到本周一
+  date.setDate(date.getDate() + diff);
+  return dayKey(date);
+}
+
+export function monthKey(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+// 某日是当月第几周（周一起始）
+function weekOfMonth(d) {
+  const first = new Date(d.getFullYear(), d.getMonth(), 1);
+  const firstWeekday = first.getDay() === 0 ? 6 : first.getDay() - 1;
+  return Math.ceil((d.getDate() + firstWeekday) / 7);
+}
+
 const defaultTodos = [
   { id: uid(), text: '读完一篇技术文章并做笔记', type: 'goal', priority: 'high' },
   { id: uid(), text: '用自己的话复述今天学到的知识点', type: 'goal', priority: 'mid' },
@@ -60,6 +88,14 @@ const initial = load();
 const todos = ref(initial.todos);
 const history = ref(initial.history);
 
+const savedMode = (() => {
+  try { return localStorage.getItem(MODE_KEY); } catch { return null; }
+})();
+const groupMode = ref(GROUP_MODES.some((m) => m.value === savedMode) ? savedMode : 'day');
+watch(groupMode, (v) => {
+  try { localStorage.setItem(MODE_KEY, v); } catch { /* ignore */ }
+});
+
 watch([todos, history], () => {
   localStorage.setItem(STORAGE_KEY, JSON.stringify({
     todos: todos.value, history: history.value,
@@ -82,34 +118,63 @@ export function useDailyPlan() {
       : 0
   );
 
-  // 历史按日期分组
+  // 有记录的天数（与分组模式无关，始终按天去重）
+  const activeDays = computed(() =>
+    new Set(history.value.map((h) => dayKey(new Date(h.completedAt)))).size
+  );
+
+  // 历史按 天 / 周 / 月 分组，每组附带小结
   const historyGroups = computed(() => {
+    const mode = groupMode.value;
+    const now = new Date();
+    const todayK = dayKey(now);
+    const yesterday = new Date(now); yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayK = dayKey(yesterday);
+    const thisWeekK = weekKey(now);
+    const lastWeek = new Date(now); lastWeek.setDate(lastWeek.getDate() - 7);
+    const lastWeekK = weekKey(lastWeek);
+    const thisMonthK = monthKey(now);
+    const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const lastMonthK = monthKey(lastMonth);
+
     const groups = {};
     for (const h of history.value) {
       const d = new Date(h.completedAt);
-      const key = dayKey(d);
+      const key = mode === 'week' ? weekKey(d) : mode === 'month' ? monthKey(d) : dayKey(d);
       if (!groups[key]) groups[key] = [];
-      groups[key].push({
-        ...h,
-        timeLabel: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
-      });
+      const timeLabel = mode === 'day'
+        ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+        : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      groups[key].push({ ...h, timeLabel });
     }
-    const todayK = dayKey();
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayK = dayKey(yesterday);
 
     return Object.entries(groups)
       .sort((a, b) => (a[0] < b[0] ? 1 : -1))
       .map(([key, items]) => {
         let label = key;
-        if (key === todayK) label = '今天';
-        else if (key === yesterdayK) label = '昨天';
-        else {
-          const [, m, dd] = key.split('-');
-          label = `${parseInt(m)}月${parseInt(dd)}日`;
+        if (mode === 'day') {
+          if (key === todayK) label = '今天';
+          else if (key === yesterdayK) label = '昨天';
+          else { const [, m, dd] = key.split('-'); label = `${parseInt(m)}月${parseInt(dd)}日`; }
+        } else if (mode === 'week') {
+          const [y, m, dd] = key.split('-');
+          const monday = new Date(parseInt(y), parseInt(m) - 1, parseInt(dd));
+          const sunday = new Date(monday); sunday.setDate(sunday.getDate() + 6);
+          const range = `${monday.getMonth() + 1}/${monday.getDate()} - ${sunday.getMonth() + 1}/${sunday.getDate()}`;
+          if (key === thisWeekK) label = `本周 · ${range}`;
+          else if (key === lastWeekK) label = `上周 · ${range}`;
+          else label = `${monday.getFullYear()}年${monday.getMonth() + 1}月第${weekOfMonth(monday)}周 · ${range}`;
+        } else {
+          const [y, m] = key.split('-');
+          if (key === thisMonthK) label = '本月';
+          else if (key === lastMonthK) label = '上月';
+          else label = `${parseInt(y)}年${parseInt(m)}月`;
         }
-        return { key, label, items };
+        // 该组小结：目标数 / 待办数 / 坚持天数
+        const goal = items.filter((i) => i.type === 'goal').length;
+        const todo = items.filter((i) => i.type === 'todo').length;
+        const days = mode === 'day' ? 1 : new Set(items.map((i) => dayKey(new Date(i.completedAt)))).size;
+        return { key, label, items, summary: { goal, todo, days } };
       });
   });
 
@@ -153,8 +218,8 @@ export function useDailyPlan() {
   return {
     todos, history,
     goals, todoItems,
-    todayDoneCount, percent,
-    historyGroups,
+    todayDoneCount, percent, activeDays,
+    groupMode, historyGroups,
     add, complete, remove, undo, removeHistory, clearHistory,
   };
 }

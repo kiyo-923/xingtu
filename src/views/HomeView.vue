@@ -1,36 +1,76 @@
 <template>
   <div class="relative overflow-hidden">
-    <!-- 浮动卡通装饰 -->
-    <svg class="absolute top-10 left-4 w-16 h-16 text-pink-300/60 animate-bounce" style="animation-duration: 3s" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7.4-6.3-4.6L5.7 21.4 8 14 2 9.4h7.6z"/></svg>
-    <svg class="absolute top-32 right-8 w-12 h-12 text-purple-300/50 animate-pulse" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/></svg>
-    <svg class="absolute top-60 left-12 w-10 h-10 text-yellow-300/50 animate-spin" style="animation-duration: 8s" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l1.5 5L19 5l-3.5 4 5 3-5 1 1.5 5L12 18l-5 3 1.5-5-5-1 5-3L5 5l5.5 2z"/></svg>
-    <svg class="absolute top-96 right-16 w-14 h-14 text-cyan-300/40 animate-pulse" style="animation-duration: 2s" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6 2 11c0 2.5 1 4.5 2.5 6L4 22l4-1.5C9.5 21.5 10.7 22 12 22c5.5 0 10-4 10-11S17.5 2 12 2z"/></svg>
-    <div class="absolute top-20 right-1/4 text-4xl opacity-40 animate-bounce" style="animation-duration: 4s">🚀</div>
-    <div class="absolute top-48 left-1/4 text-3xl opacity-30 animate-pulse">☁️</div>
+    <!-- 背景漂浮装饰：固定在最底层，不参与交互 -->
+    <div class="home-bg-floats" aria-hidden="true">
+      <!-- 纸飞机 1 -->
+      <svg class="float-item plane plane-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21.5 3.5 2.8 10.4c-.8.3-.8 1.4 0 1.7l6.2 2.3 2.3 6.2c.3.8 1.4.8 1.7 0L21.5 3.5z" />
+        <path d="M21.5 3.5 9 14.4" />
+      </svg>
+      <!-- 纸飞机 2 -->
+      <svg class="float-item plane plane-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21.5 3.5 2.8 10.4c-.8.3-.8 1.4 0 1.7l6.2 2.3 2.3 6.2c.3.8 1.4.8 1.7 0L21.5 3.5z" />
+        <path d="M21.5 3.5 9 14.4" />
+      </svg>
+      <!-- 虚线小圆环 -->
+      <svg class="float-item ring" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="1.6">
+        <circle cx="50" cy="50" r="46" stroke-dasharray="6 9" stroke-linecap="round" />
+      </svg>
+    </div>
 
-    <section class="container-page py-12 text-center relative z-10">
-      <div class="inline-block mb-4 px-4 py-1.5 rounded-full bg-gradient-to-r from-pink-500 to-purple-500 text-white text-sm font-bold shadow-lg">
-        ✨ 学习是一场星际旅行
+    <!-- 缓慢飘落的学习元素（JS 随机生成） -->
+    <div class="home-falling" aria-hidden="true">
+      <div v-for="g in fallingGlyphs" :key="g.id" class="fall-item"
+        :style="{
+          left: g.left + '%',
+          fontSize: g.size + 'px',
+          animationDuration: g.duration + 's',
+          animationDelay: g.delay + 's',
+          opacity: g.opacity,
+        }">
+        <span class="fall-inner"
+          :style="{
+            animationDuration: g.swayDuration + 's',
+            animationDelay: g.swayDelay + 's',
+            '--sway': g.sway + 'px',
+            '--spin': g.spin + 'deg',
+          }">
+          <svg v-if="g.icon === 'book'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5V5.5z" />
+            <path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20" />
+          </svg>
+          <svg v-else-if="g.icon === 'bulb'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18h6M10 21h4" />
+            <path d="M12 3a6 6 0 0 0-3.5 10.9c.5.4.8 1 .8 1.6V16h5.4v-.5c0-.6.3-1.2.8-1.6A6 6 0 0 0 12 3z" />
+          </svg>
+          <template v-else>{{ g.char }}</template>
+        </span>
       </div>
-      <h1 class="text-5xl sm:text-6xl font-bold tracking-tight bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 bg-clip-text text-transparent">
+    </div>
+
+    <section class="py-12 text-center relative z-10">
+      <div class="inline-block mb-4 px-4 py-1.5 rounded-full bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 text-sm font-medium">
+        <AppIcon name="sparkles" class="w-4 h-4 inline -mt-0.5" /> 学习是一场星际旅行
+      </div>
+      <h1 class="text-5xl sm:text-6xl font-bold tracking-tight text-gray-900 dark:text-gray-50">
         用输出倒逼输入
       </h1>
       <p class="mt-6 text-lg text-gray-600 dark:text-gray-300 max-w-2xl mx-auto">
         一个以学习为主题的博客，记录笔记、分享方法、构建你的学习闭环。
       </p>
       <div class="mt-8 flex justify-center gap-3">
-        <router-link to="/articles" class="btn-primary text-base px-6 py-2.5 shadow-lg shadow-primary-500/30">📖 开始阅读</router-link>
-        <router-link to="/roadmaps" class="btn-ghost border-2 border-purple-300 text-purple-600 hover:bg-purple-50 text-base px-6 py-2.5">🗺️ 学习路线</router-link>
+        <router-link to="/articles" class="btn-primary text-base px-6 py-2.5 inline-flex items-center gap-1.5"><AppIcon name="book" class="w-4 h-4" /> 开始阅读</router-link>
+        <router-link to="/roadmaps" class="btn-ghost border border-gray-300 dark:border-gray-600 text-base px-6 py-2.5 inline-flex items-center gap-1.5"><AppIcon name="map" class="w-4 h-4" /> 学习路线</router-link>
       </div>
     </section>
 
-    <div class="container-page grid lg:grid-cols-3 gap-8 pb-4 relative z-10 items-start">
+    <div class="grid lg:grid-cols-3 gap-8 pb-4 relative z-10 items-start">
       <div ref="leftColRef" class="lg:col-span-2">
         <div class="flex items-center justify-between mb-4">
-          <h2 class="text-xl font-bold flex items-center gap-2">📝 最新文章</h2>
+          <h2 class="text-xl font-bold flex items-center gap-2"><AppIcon name="file-text" class="w-5 h-5" /> 最新文章</h2>
           <router-link to="/articles" class="text-sm text-primary-600 hover:underline">全部 →</router-link>
         </div>
-        <div v-if="loading" class="grid md:grid-cols-2 gap-4">
+        <div v-if="loading" class="grid grid-cols-2 lg:grid-cols-3 gap-4">
           <div v-for="i in 4" :key="i" class="card animate-pulse">
             <div class="h-44 bg-gray-200 dark:bg-gray-700 rounded-t-xl"></div>
             <div class="p-5">
@@ -39,20 +79,20 @@
             </div>
           </div>
         </div>
-        <div v-else class="grid md:grid-cols-2 gap-4">
+        <div v-else class="grid grid-cols-2 lg:grid-cols-3 gap-4">
           <ArticleCard v-for="a in latest" :key="a.id" :article="a" />
         </div>
       </div>
 
-      <aside ref="asideRef" class="space-y-6 lg:flex lg:flex-col lg:sticky lg:top-20"
-        :style="{ maxHeight: asideMaxHeight ? asideMaxHeight + 'px' : undefined }">
-        <div class="card p-5">
-          <h3 class="font-bold mb-3 flex items-center gap-2">🔥 热门文章</h3>
+      <aside ref="asideRef" class="space-y-6 lg:flex lg:flex-col lg:sticky lg:top-20 lg:h-[var(--aside-h)]"
+        :style="{ '--aside-h': asideMaxHeight ? asideMaxHeight + 'px' : 'auto' }">
+        <div class="card p-5 shrink-0">
+          <h3 class="font-bold mb-3 flex items-center gap-2"><AppIcon name="flame" class="w-5 h-5" /> 热门文章</h3>
           <ul class="space-y-3">
             <li v-for="(a, i) in hot" :key="a.id" class="flex gap-3 items-start">
-              <span class="font-bold shrink-0 text-lg"
-                :class="i === 0 ? 'text-yellow-500' : i === 1 ? 'text-gray-400' : i === 2 ? 'text-orange-400' : 'text-gray-300'">
-                {{ ['🥇','🥈','🥉','4️⃣','5️⃣'][i] || (i+1) }}
+              <span class="w-6 h-6 shrink-0 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-xs font-bold"
+                :class="i < 3 ? 'text-amber-500' : 'text-gray-400'">
+                {{ i + 1 }}
               </span>
               <router-link :to="`/article/${a.slug}`" class="text-sm hover:text-primary-600 line-clamp-2">
                 {{ a.title }}
@@ -61,32 +101,20 @@
           </ul>
         </div>
 
-        <div class="card p-5 bg-gradient-to-br from-purple-100/80 to-pink-100/80 dark:from-purple-900/30 dark:to-gray-800 border-purple-200/50 dark:border-gray-700">
-          <h3 class="font-bold mb-2 flex items-center gap-2">📬 订阅更新</h3>
+        <div class="card p-5 shrink-0">
+          <h3 class="font-bold mb-2 flex items-center gap-2"><AppIcon name="mail" class="w-5 h-5" /> 订阅更新</h3>
           <p class="text-sm text-gray-500 dark:text-gray-400 mb-3">定期收到精选学习内容</p>
           <div class="flex gap-2">
             <input v-model="email" placeholder="your@email.com" class="input text-sm" />
             <button class="btn-primary text-sm" @click="subscribe">订阅</button>
           </div>
-          <div class="mt-3 pt-3 border-t border-purple-200/60 dark:border-gray-700 flex items-center justify-between text-xs">
+          <div class="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between text-xs">
             <span class="text-gray-500 dark:text-gray-400">也可以通过 RSS 阅读器订阅：</span>
-            <a href="/rss.xml" class="text-orange-500 hover:text-orange-600 font-bold flex items-center gap-1">📡 RSS 源</a>
+            <a href="/rss.xml" class="text-orange-500 hover:text-orange-600 font-bold flex items-center gap-1"><AppIcon name="rss" class="w-4 h-4" /> RSS 源</a>
           </div>
         </div>
 
         <DailyPlan />
-
-        <!-- 快速访问：填充剩余空间，大小随待办事项动态变化 -->
-        <div class="card p-5 lg:flex-1 lg:flex lg:flex-col lg:min-h-0">
-          <h3 class="font-bold mb-3 flex items-center gap-2 shrink-0">⚡ 快速访问</h3>
-          <div class="grid grid-cols-3 gap-2 lg:flex-1 lg:overflow-y-auto lg:content-start">
-            <router-link v-for="q in quickLinks" :key="q.path" :to="q.path"
-              class="px-2 py-2.5 rounded-lg text-xs text-center bg-gray-50 dark:bg-gray-800 hover:bg-primary-50 dark:hover:bg-primary-900/30 hover:text-primary-600 transition-colors">
-              <div class="text-lg">{{ q.icon }}</div>
-              <div class="mt-0.5">{{ q.name }}</div>
-            </router-link>
-          </div>
-        </div>
       </aside>
     </div>
   </div>
@@ -97,27 +125,51 @@ import { ref, onMounted, onUnmounted, nextTick, watch } from 'vue';
 import { articleApi } from '@/api';
 import ArticleCard from '@/components/ArticleCard.vue';
 import DailyPlan from '@/components/DailyPlan.vue';
+import AppIcon from '@/components/AppIcon.vue';
+import { messageAlert } from '@/composables/useMessage';
 
 const latest = ref([]);
 const hot = ref([]);
 const loading = ref(true);
 const email = ref('');
 
+// ===== 飘落的学习元素 =====
+const GLYPHS = ['A', 'B', 'C', 'x', 'y', 'z', 'π', '∑', '√', '∞', '</>', '{ }', '=>', '#'];
+
+function rand(min, max) {
+  return Math.random() * (max - min) + min;
+}
+
+function createFallingGlyphs(count = 26) {
+  const icons = ['book', 'bulb'];
+  const items = [];
+  for (let i = 0; i < count; i += 1) {
+    // 每 9 个里掺 1 个 SVG 图标，其余为文字字符
+    const useIcon = i % 9 === 8;
+    const duration = rand(15, 30);           // 视差：各自下落速度不同
+    items.push({
+      id: `g-${i}`,
+      char: GLYPHS[Math.floor(Math.random() * GLYPHS.length)],
+      icon: useIcon ? icons[Math.floor(Math.random() * icons.length)] : null,
+      left: rand(0, 98),                     // 随机水平起始位置
+      size: rand(16, 34),                    // 随机字号，形成远近层次
+      opacity: rand(0.85, 1),                // 只做轻微变化，避免二次削弱颜色
+      duration,
+      delay: -rand(0, duration),             // 负延迟：打开页面时已铺满屏幕
+      sway: rand(8, 22),                     // 水平摇摆幅度 px
+      swayDuration: rand(3.5, 7),
+      swayDelay: -rand(0, 7),
+      spin: rand(-28, 28) * (Math.random() < 0.5 ? 1 : -1), // 自身旋转幅度
+    });
+  }
+  return items;
+}
+
+const fallingGlyphs = createFallingGlyphs();
+
 const leftColRef = ref(null);
 const asideRef = ref(null);
 const asideMaxHeight = ref(0);
-
-const quickLinks = [
-  { path: '/tags', name: '标签', icon: '🔖' },
-  { path: '/resources', name: '资源', icon: '📦' },
-  { path: '/archive', name: '归档', icon: '📅' },
-  { path: '/roadmaps', name: '路线', icon: '🗺️' },
-  { path: '/gallery', name: '多媒体', icon: '🎨' },
-  { path: '/users', name: '用户', icon: '👥' },
-  { path: '/about', name: '关于', icon: 'ℹ️' },
-  { path: '/checkin', name: '打卡', icon: '✅' },
-  { path: '/categories', name: '分类', icon: '🏷️' },
-];
 
 function updateMaxHeight() {
   if (!leftColRef.value) return;
@@ -136,6 +188,8 @@ onMounted(async () => {
 
     const h = await articleApi.list({ pageSize: 5, sort: 'hot' });
     hot.value = h.list;
+  } catch (e) {
+    messageAlert(e?.message || '首页内容加载失败，请刷新重试', { type: 'error' });
   } finally {
     loading.value = false;
   }
@@ -162,9 +216,144 @@ onUnmounted(() => {
   window.removeEventListener('resize', updateMaxHeight);
 });
 
-function subscribe() {
+async function subscribe() {
   if (!email.value) return;
-  alert('订阅成功！');
+  await messageAlert('订阅成功！', { type: 'success' });
   email.value = '';
 }
 </script>
+
+<style scoped>
+/* 固定在视口最底层的漂浮装饰，不随滚动、不挡点击 */
+.home-bg-floats {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.float-item {
+  position: absolute;
+  color: #38bdf8; /* sky-400 */
+  opacity: 0.28;
+  will-change: transform;
+}
+
+:global(.dark) .float-item {
+  color: #7dd3fc;
+  opacity: 0.18;
+}
+
+/* 纸飞机 1：左上，较大 */
+.plane-1 {
+  top: 14%;
+  left: 6%;
+  width: 104px;
+  height: 104px;
+  animation: float-a 14s ease-in-out infinite;
+}
+
+/* 纸飞机 2：右下偏上，较小，方向不同 */
+.plane-2 {
+  top: 64%;
+  right: 8%;
+  width: 68px;
+  height: 68px;
+  opacity: 0.22;
+  transform: rotate(18deg);
+  animation: float-b 18s ease-in-out infinite;
+}
+
+/* 虚线圆环：中右侧 */
+.ring {
+  top: 30%;
+  right: 14%;
+  width: 92px;
+  height: 92px;
+  opacity: 0.3;
+  animation: float-c 16s ease-in-out infinite;
+}
+
+@keyframes float-a {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-4deg); }
+  50%      { transform: translate3d(6px, -24px, 0) rotate(6deg); }
+}
+
+@keyframes float-b {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(18deg); }
+  50%      { transform: translate3d(-14px, -18px, 0) rotate(8deg); }
+}
+
+@keyframes float-c {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50%      { transform: translate3d(-10px, -20px, 0) rotate(-10deg); }
+}
+
+/* 尊重系统「减少动态效果」设置 */
+@media (prefers-reduced-motion: reduce) {
+  .float-item { animation: none; }
+}
+
+/* ===== 飘落的学习元素（全屏、最底层、穿透点击） ===== */
+.home-falling {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fall-item {
+  position: absolute;
+  top: -10%;
+  line-height: 1;
+  will-change: transform;
+  animation-name: glyph-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.fall-inner {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 500;
+  color: rgba(59, 130, 246, 0.38);
+  will-change: transform;
+  animation-name: glyph-sway;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.fall-inner svg {
+  width: 1em;
+  height: 1em;
+  display: block;
+}
+
+:global(.dark) .fall-inner {
+  color: rgba(147, 197, 253, 0.34);
+}
+
+/* 垂直下落：从屏幕上方到屏幕下方 */
+@keyframes glyph-fall {
+  from { transform: translate3d(0, -10vh, 0); }
+  to   { transform: translate3d(0, 110vh, 0); }
+}
+
+/* 水平正弦摇摆 + 自身旋转（用 4 段关键帧近似正弦曲线） */
+@keyframes glyph-sway {
+  0%   { transform: translateX(calc(var(--sway) * -1)) rotate(calc(var(--spin) * -0.25)); }
+  25%  { transform: translateX(0) rotate(calc(var(--spin) * 0.15)); }
+  50%  { transform: translateX(var(--sway)) rotate(calc(var(--spin) * 0.3)); }
+  75%  { transform: translateX(0) rotate(calc(var(--spin) * -0.15)); }
+  100% { transform: translateX(calc(var(--sway) * -1)) rotate(calc(var(--spin) * -0.25)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-falling { display: none; }
+}
+</style>

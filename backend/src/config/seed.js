@@ -28,7 +28,7 @@ const img = (prompt, size = 'landscape_16_9') => {
   console.log('开始初始化数据...');
 
   // ============ 1. 用户 ============
-  const adminHash = await bcrypt.hash('admin123', 10);
+  const adminHash = await bcrypt.hash('123456', 10);
   const [admin] = await User.findOrCreate({
     where: { username: 'admin' },
     defaults: {
@@ -37,7 +37,7 @@ const img = (prompt, size = 'landscape_16_9') => {
     },
   });
 
-  const demoHash = await bcrypt.hash('demo123', 10);
+  const demoHash = await bcrypt.hash('123456', 10);
   const [demoUser] = await User.findOrCreate({
     where: { username: 'demo' },
     defaults: {
@@ -1547,11 +1547,11 @@ ${F}
       difficulty: 'beginner',
       cover: img('Frontend developer roadmap, journey from HTML to Vue, colorful path with milestones, blue green and orange, modern tech illustration'),
       nodes: [
-        { title: 'HTML 与 CSS 基础', description: '掌握页面结构、盒模型与 Flex 布局', articleIds: ids(['css-flex-layout-complete-guide']) },
-        { title: 'JavaScript 核心', description: '语法基础、异步编程与事件循环', articleIds: ids(['javascript-event-loop-deep-dive']) },
-        { title: 'Vue 3 框架', description: 'Composition API、状态管理与路由', articleIds: ids(['vue3-composition-api-study-notes', 'pinia-state-management-practice']) },
-        { title: 'TypeScript 与工程化', description: '类型系统、Vite、ESLint 与 CI/CD', articleIds: [] },
-        { title: 'Node.js 服务端基础', description: '了解后端是如何工作的，走向全栈', articleIds: ids(['nodejs-express-restful-api']) },
+        { title: 'HTML 与 CSS 基础', description: '掌握页面结构、盒模型与 Flex 布局', duration: '约 3 周', articleIds: ids(['css-flex-layout-complete-guide']) },
+        { title: 'JavaScript 核心', description: '语法基础、异步编程与事件循环', duration: '约 6 周', articleIds: ids(['javascript-event-loop-deep-dive']) },
+        { title: 'Vue 3 框架', description: 'Composition API、状态管理与路由', duration: '约 5 周', articleIds: ids(['vue3-composition-api-study-notes', 'pinia-state-management-practice']) },
+        { title: 'TypeScript 与工程化', description: '类型系统、Vite、ESLint 与 CI/CD', duration: '约 4 周', articleIds: [] },
+        { title: 'Node.js 服务端基础', description: '了解后端是如何工作的，走向全栈', duration: '约 4 周', articleIds: ids(['nodejs-express-restful-api']) },
       ],
     },
     {
@@ -1561,11 +1561,11 @@ ${F}
       difficulty: 'intermediate',
       cover: img('Backend developer roadmap, server architecture journey, colorful milestones from HTTP to database, green and blue tech illustration'),
       nodes: [
-        { title: 'HTTP 与 Web 基础', description: '请求响应模型、状态码与缓存机制', articleIds: ids(['http-caching-explained']) },
-        { title: 'Node.js 服务开发', description: 'Express 框架、中间件与 RESTful API', articleIds: ids(['nodejs-express-restful-api']) },
-        { title: '数据库与 SQL', description: '索引原理、查询优化与数据建模', articleIds: ids(['mysql-index-and-sql-tuning']) },
-        { title: '鉴权与安全', description: 'JWT、密码哈希与常见 Web 漏洞防护', articleIds: ids(['nodejs-express-restful-api']) },
-        { title: '部署与运维基础', description: '进程管理、反向代理与日志监控', articleIds: [] },
+        { title: 'HTTP 与 Web 基础', description: '请求响应模型、状态码与缓存机制', duration: '约 2 周', articleIds: ids(['http-caching-explained']) },
+        { title: 'Node.js 服务开发', description: 'Express 框架、中间件与 RESTful API', duration: '约 5 周', articleIds: ids(['nodejs-express-restful-api']) },
+        { title: '数据库与 SQL', description: '索引原理、查询优化与数据建模', duration: '约 4 周', articleIds: ids(['mysql-index-and-sql-tuning']) },
+        { title: '鉴权与安全', description: 'JWT、密码哈希与常见 Web 漏洞防护', duration: '约 3 周', articleIds: ids(['nodejs-express-restful-api']) },
+        { title: '部署与运维基础', description: '进程管理、反向代理与日志监控', duration: '约 2 周', articleIds: [] },
       ],
     },
     {
@@ -1575,10 +1575,51 @@ ${F}
       difficulty: 'advanced',
       cover: img('Computer science self-study roadmap, knowledge tree with colorful branches, network OS database algorithms, vibrant purple and blue'),
       nodes: [
-        { title: '计算机网络', description: 'TCP/IP、HTTP/HTTPS 与网络分层模型', articleIds: ids(['http-caching-explained']) },
-        { title: '数据结构与算法', description: '线性表、树、图与常见算法范式', articleIds: [] },
-        { title: '操作系统', description: '进程线程、内存管理与文件系统', articleIds: [] },
-        { title: '数据库系统', description: '存储引擎、事务隔离与索引实现', articleIds: ids(['mysql-index-and-sql-tuning']) },
+        { title: '计算机网络', description: 'TCP/IP、HTTP/HTTPS 与网络分层模型', duration: '约 6 周', articleIds: ids(['http-caching-explained']) },
+        { title: '数据结构与算法', description: '线性表、树、图与常见算法范式', duration: '约 10 周', articleIds: [] },
+        { title: '操作系统', description: '进程线程、内存管理与文件系统', duration: '约 8 周', articleIds: [] },
+        { title: '数据库系统', description: '存储引擎、事务隔离与索引实现', duration: '约 6 周', articleIds: ids(['mysql-index-and-sql-tuning']) },
+      ],
+    },
+    {
+      title: '大学英语四级通关路线',
+      slug: 'cet4-passing-roadmap',
+      description: '从词汇积累到真题冲刺的四级备考路径，目标 425 分稳过线。',
+      difficulty: 'beginner',
+      cover: img('English vocabulary exam preparation roadmap, books checklist and flag milestone, bright orange and blue cheerful study illustration'),
+      nodes: [
+        { title: '词汇积累', description: '高频词优先，用间隔重复对抗遗忘', duration: '约 3 周', articleIds: ids(['spaced-repetition-not-dont-forget']) },
+        { title: '听力专项', description: '预读选项、精听真题、重视转折词', duration: '约 2 周', articleIds: [] },
+        { title: '阅读专项', description: '定位、同义替换与长篇匹配技巧', duration: '约 2 周', articleIds: [] },
+        { title: '写作与翻译', description: '三段式模板与常用表达积累', duration: '约 1 周', articleIds: [] },
+        { title: '真题冲刺', description: '严格计时模考，逐题复盘错因', duration: '约 2 周', articleIds: ids(['reading-english-tech-docs']) },
+      ],
+    },
+    {
+      title: 'AI 辅助高效学习路线',
+      slug: 'ai-assisted-learning',
+      description: '把大模型变成你的私人教练：提问、纠错、复盘的完整学习工作流。',
+      difficulty: 'intermediate',
+      cover: img('AI assistant helping human learning, chatbot and glowing brain hologram, purple and cyan futuristic education illustration'),
+      nodes: [
+        { title: '费曼学习法', description: '用输出倒逼输入，讲得清楚才算学会', duration: '约 1 周', articleIds: ids(['feynman-technique-in-practice']) },
+        { title: '间隔重复记忆', description: '科学安排复习节奏，对抗遗忘曲线', duration: '约 1 周', articleIds: ids(['spaced-repetition-not-dont-forget']) },
+        { title: '深度专注训练', description: '远离干扰源，进入深度工作状态', duration: '约 2 周', articleIds: ids(['deep-work-reading-notes']) },
+        { title: '效率工具链', description: '编辑器与效率软件的进阶用法', duration: '约 1 周', articleIds: ids(['vscode-productivity-tips']) },
+      ],
+    },
+    {
+      title: '考研全程备考路线',
+      slug: 'postgraduate-full-journey',
+      description: '从择校到复试的全年规划：基础、强化、冲刺三阶段稳步推进。',
+      difficulty: 'advanced',
+      cover: img('Postgraduate exam preparation journey, mountain climbing to summit flag at sunrise, warm orange and purple gradient illustration'),
+      nodes: [
+        { title: '择校与规划', description: '确定目标院校，制定全年复习计划', duration: '约 2 周', articleIds: ids(['postgraduate-exam-retrospect']) },
+        { title: '基础阶段', description: '英语词汇 + 数学教材 + 专业课一轮', duration: '约 12 周', articleIds: [] },
+        { title: '强化阶段', description: '真题训练与错题本建设', duration: '约 12 周', articleIds: ids(['feynman-technique-in-practice']) },
+        { title: '冲刺阶段', description: '全真模考、政治背诵与作文模板', duration: '约 8 周', articleIds: ids(['spaced-repetition-not-dont-forget']) },
+        { title: '复试准备', description: '专业面试、英语口语与简历打磨', duration: '约 3 周', articleIds: [] },
       ],
     },
   ];
@@ -1604,6 +1645,64 @@ ${F}
     { name: 'Notion', type: 'tool', description: '一体化笔记与知识管理工具', url: 'https://www.notion.so/', rating: 4.5, cover: img('Notion app logo style, all-in-one workspace concept, black and white minimalist illustration', 'square') },
     { name: 'GitHub Skills', type: 'course', description: '通过交互式任务学习 Git 与 GitHub', url: 'https://skills.github.com/', rating: 4.5, cover: img('GitHub learning skills, interactive coding exercises, octocat logo purple and blue, git learning concept', 'square') },
   ];
+
+  // 扩充资源库：覆盖前端、后端、计算机基础、效率工具与模板
+  const moreResourceDefs = [
+    // ---- 网站 ----
+    { name: 'React 官方文档', type: 'website', description: '组件化 UI 框架的权威指南，新文档交互式示例非常友好', url: 'https://react.dev/', rating: 4.9, hint: 'React blue atom logo' },
+    { name: 'TypeScript 官方文档', type: 'website', description: '类型系统与工程配置的完整参考，前端进阶必读', url: 'https://www.typescriptlang.org/docs/', rating: 4.9, hint: 'TypeScript blue TS logo' },
+    { name: 'Pinia 官方文档', type: 'website', description: 'Vue 3 官方推荐的状态管理库，API 简洁易懂', url: 'https://pinia.vuejs.org/', rating: 4.8, hint: 'Pinia pineapple yellow logo' },
+    { name: 'Tailwind CSS 官方文档', type: 'website', description: '原子化 CSS 框架文档，随查随用的样式速查表', url: 'https://tailwindcss.com/docs', rating: 4.8, hint: 'Tailwind cyan utility classes' },
+    { name: 'Express 官方文档', type: 'website', description: 'Node.js 最流行的 Web 框架，路由与中间件参考', url: 'https://expressjs.com/', rating: 4.7, hint: 'Express minimal black logo' },
+    { name: 'Can I use', type: 'website', description: '查询浏览器特性兼容性，前端兼容性排查神器', url: 'https://caniuse.com/', rating: 4.8, hint: 'browser compatibility chart' },
+    { name: 'Stack Overflow', type: 'website', description: '全球开发者问答社区，遇到报错先来这里搜一搜', url: 'https://stackoverflow.com/', rating: 4.7, hint: 'Stack Overflow orange developer community' },
+    { name: 'GitHub', type: 'website', description: '全球最大的代码托管平台，开源项目与学习资料的宝库', url: 'https://github.com/', rating: 4.9, hint: 'GitHub octocat purple code platform' },
+    { name: '掘金', type: 'website', description: '国内高质量技术社区，前端与全栈实践文章丰富', url: 'https://juejin.cn/', rating: 4.6, hint: 'Chinese developer community blue' },
+    { name: 'LeetCode 力扣', type: 'website', description: '算法刷题与面试准备平台，题库与题解都很完善', url: 'https://leetcode.cn/', rating: 4.7, hint: 'algorithm coding challenge orange' },
+    { name: 'web.dev', type: 'website', description: 'Google 出品的现代 Web 开发指南，性能与最佳实践', url: 'https://web.dev/', rating: 4.7, hint: 'modern web development guide' },
+    { name: '菜鸟教程', type: 'website', description: '中文入门教程合集，适合快速了解一门新技术', url: 'https://www.runoob.com/', rating: 4.4, hint: 'beginner programming tutorial' },
+
+    // ---- 书籍 ----
+    { name: '你不知道的 JavaScript（上卷）', type: 'book', description: '深入讲解作用域、闭包与 this，JS 进阶必读', url: 'https://book.douban.com/subject/26351021/', rating: 4.8, hint: 'JavaScript yellow book cover' },
+    { name: 'CSS 世界', type: 'book', description: '系统梳理 CSS 布局与视觉效果，中文原创佳作', url: 'https://book.douban.com/subject/27615777/', rating: 4.7, hint: 'CSS world blue book cover' },
+    { name: '代码整洁之道', type: 'book', description: '写出可读、可维护代码的经典指南', url: 'https://book.douban.com/subject/4199741/', rating: 4.8, hint: 'clean code programming book' },
+    { name: '深入理解计算机系统', type: 'book', description: '从程序员视角理解计算机系统，CS 基础神书', url: 'https://book.douban.com/subject/26912767/', rating: 4.9, hint: 'computer systems black book' },
+    { name: '算法（第 4 版）', type: 'book', description: 'Java 描述的经典算法教材，图与排序讲解清晰', url: 'https://book.douban.com/subject/19952400/', rating: 4.8, hint: 'algorithm textbook red and black' },
+    { name: '重构：改善既有代码的设计', type: 'book', description: '重构手法的系统总结，让代码持续演进', url: 'https://book.douban.com/subject/30468597/', rating: 4.8, hint: 'refactoring code improvement book' },
+    { name: '深入浅出 Node.js', type: 'book', description: '理解 Node.js 运行机制与异步编程模型', url: 'https://book.douban.com/subject/25768396/', rating: 4.6, hint: 'Node.js green server book' },
+    { name: '如何阅读一本书', type: 'book', description: '经典阅读方法论，提升读书效率与理解深度', url: 'https://book.douban.com/subject/1013208/', rating: 4.6, hint: 'reading methodology book warm tones' },
+
+    // ---- 课程 ----
+    { name: '慕课网', type: 'course', description: '国内 IT 技能学习平台，实战项目课程丰富', url: 'https://www.imooc.com/', rating: 4.5, hint: 'online coding course platform' },
+    { name: '极客时间', type: 'course', description: '技术专栏与体系课，适合系统化补强知识体系', url: 'https://time.geekbang.org/', rating: 4.6, hint: 'tech column learning platform' },
+    { name: 'CS50', type: 'course', description: '哈佛大学计算机科学入门课，讲解生动扎实', url: 'https://cs50.harvard.edu/x/', rating: 4.9, hint: 'Harvard computer science course' },
+    { name: 'The Odin Project', type: 'course', description: '开源全栈开发路线，项目驱动式学习', url: 'https://www.theodinproject.com/', rating: 4.8, hint: 'full stack learning roadmap' },
+    { name: '中国大学 MOOC', type: 'course', description: '国内高校课程平台，计算机基础课程齐全', url: 'https://www.icourse163.org/', rating: 4.5, hint: 'Chinese university online course' },
+    { name: 'Coursera', type: 'course', description: '全球名校在线课程，可旁听大量优质公开课', url: 'https://www.coursera.org/', rating: 4.6, hint: 'global online courses blue' },
+    { name: 'Kaggle Learn', type: 'course', description: '数据科学与机器学习微课程，理论与练习结合', url: 'https://www.kaggle.com/learn', rating: 4.7, hint: 'data science learning notebook' },
+
+    // ---- 工具 ----
+    { name: 'Visual Studio Code', type: 'tool', description: '最流行的代码编辑器，插件生态极其丰富', url: 'https://code.visualstudio.com/', rating: 5, hint: 'VS Code blue editor logo' },
+    { name: 'Git', type: 'tool', description: '分布式版本控制系统，协作与版本管理必备', url: 'https://git-scm.com/', rating: 4.9, hint: 'Git orange version control' },
+    { name: 'Docker', type: 'tool', description: '容器化开发与部署工具，环境一致性利器', url: 'https://www.docker.com/', rating: 4.8, hint: 'Docker blue whale containers' },
+    { name: 'Postman', type: 'tool', description: 'API 调试与测试平台，前后端联调必备', url: 'https://www.postman.com/', rating: 4.7, hint: 'Postman orange API testing' },
+    { name: 'Obsidian', type: 'tool', description: '基于 Markdown 的双链笔记，构建个人知识网络', url: 'https://obsidian.md/', rating: 4.8, hint: 'Obsidian purple knowledge graph' },
+    { name: 'Figma', type: 'tool', description: '在线协作设计工具，界面与原型设计首选', url: 'https://www.figma.com/', rating: 4.8, hint: 'Figma colorful UI design' },
+    { name: 'Excalidraw', type: 'tool', description: '手绘风在线白板，画架构图与流程图很顺手', url: 'https://excalidraw.com/', rating: 4.7, hint: 'Excalidraw hand drawn diagram whiteboard' },
+
+    // ---- 模板 / 组件库 ----
+    { name: 'Element Plus', type: 'template', description: 'Vue 3 企业级 UI 组件库，后台管理系统常用', url: 'https://element-plus.org/', rating: 4.7, hint: 'Element Plus blue UI components' },
+    { name: 'Naive UI', type: 'template', description: 'TypeScript 友好的 Vue 3 组件库，主题定制灵活', url: 'https://www.naiveui.com/', rating: 4.7, hint: 'Naive UI green components' },
+    { name: 'Ant Design Vue', type: 'template', description: 'Ant Design 的 Vue 实现，组件齐全文档完善', url: 'https://antdv.com/', rating: 4.6, hint: 'Ant Design Vue blue enterprise UI' },
+    { name: 'Vant', type: 'template', description: '轻量移动端 Vue 组件库，适合 H5 与小程序场景', url: 'https://vant-ui.github.io/vant/', rating: 4.6, hint: 'Vant mobile UI components' },
+    { name: 'Flowbite', type: 'template', description: '基于 Tailwind CSS 的组件库，开箱即用的页面区块', url: 'https://flowbite.com/', rating: 4.5, hint: 'Tailwind CSS component blocks' },
+    { name: 'VitePress', type: 'template', description: 'Vite 驱动的静态文档站生成器，写博客与文档都合适', url: 'https://vitepress.dev/', rating: 4.7, hint: 'VitePress documentation site green' },
+  ].map(({ hint, ...r }) => ({
+    ...r,
+    cover: img(`Learning resource cover, ${r.name}, ${hint || r.type}, modern flat illustration`, 'square'),
+  }));
+
+  resourceDefs.push(...moreResourceDefs);
   for (const r of resourceDefs) {
     await Resource.findOrCreate({
       where: { name: r.name },
@@ -1648,8 +1747,8 @@ ${F}
 
   console.log('');
   console.log('🎉 数据初始化全部完成！');
-  console.log('管理员账号: admin / admin123');
-  console.log('体验账号:   demo / demo123');
+  console.log('管理员账号: admin / 123456');
+  console.log('体验账号:   demo / 123456');
   process.exit(0);
 })().catch((err) => {
   console.error('❌ 初始化失败:', err);

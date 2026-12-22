@@ -1,37 +1,37 @@
 <template>
-  <div class="card p-5">
+  <div id="daily-plan" class="card p-5 lg:flex lg:flex-col lg:flex-1 lg:min-h-0 scroll-mt-24">
     <!-- 头部：标题 + 历史按钮 + 日期 -->
-    <div class="flex items-center gap-2 mb-3">
-      <h3 class="font-bold flex items-center gap-2">📋 今日计划</h3>
+    <div class="flex items-center gap-2 mb-3 shrink-0">
+      <h3 class="font-bold flex items-center gap-2"><AppIcon name="clipboard" class="w-4 h-4" /> 今日计划</h3>
       <button class="text-xs px-2 py-1 rounded-full bg-gray-100 dark:bg-gray-800
                    text-gray-500 dark:text-gray-300 hover:bg-orange-100 dark:hover:bg-orange-900/30
                    hover:text-orange-600 transition-colors flex items-center gap-1"
         title="查看历史记录" @click="goHistory">
-        📜 历史记录
+        <AppIcon name="clock" class="w-3.5 h-3.5" /> 历史记录
         <span v-if="history.length" class="text-[10px] text-orange-500">({{ history.length }})</span>
       </button>
       <span class="ml-auto text-xs text-gray-400">{{ dateLabel }}</span>
     </div>
 
     <!-- 进度区 -->
-    <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+    <div class="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 shrink-0">
       <span>今日已完成 {{ todayDoneCount }} 项 · 剩余 {{ todos.length }} 项</span>
       <span>{{ percent }}%</span>
     </div>
-    <div class="mt-1.5 h-1.5 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden">
-      <div class="h-full rounded-full bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 transition-all duration-500"
+    <div class="mt-1.5 h-1.5 rounded-full bg-gray-100 dark:bg-gray-800 overflow-hidden shrink-0">
+      <div class="h-full rounded-full bg-primary-500 transition-all duration-500"
         :style="{ width: percent + '%' }"></div>
     </div>
-    <p v-if="!todos.length && todayDoneCount" class="mt-2 text-xs text-center text-purple-500 font-medium">
-      🎉 今日计划全部完成，太棒了！
+    <p v-if="!todos.length && todayDoneCount" class="mt-2 text-xs text-center text-primary-500 font-medium flex items-center justify-center gap-1 shrink-0">
+      <AppIcon name="check-circle" class="w-3.5 h-3.5" /> 今日计划全部完成，太棒了！
     </p>
 
-    <!-- 🎯 今日目标 + 待办事项（最多显示10条，超出滚动） -->
-    <div class="mt-2 max-h-[340px] overflow-y-auto pr-1 -mr-1">
-      <!-- 🎯 今日目标 -->
+    <!-- 今日目标 + 待办事项（最多显示10条，超出滚动） -->
+    <div class="mt-2 max-h-[340px] overflow-y-auto pr-1 -mr-1 lg:max-h-none lg:flex-1 lg:min-h-0">
+      <!-- 今日目标 -->
       <template v-if="goals.length">
         <div class="mt-2 mb-1 flex items-center gap-1">
-          <span class="text-xs font-bold text-amber-500">🎯 今日目标</span>
+          <span class="text-xs font-bold text-amber-500 flex items-center gap-1"><AppIcon name="target" class="w-3.5 h-3.5" /> 今日目标</span>
           <span class="text-[10px] text-gray-400">最多 3 项，专注最重要的事</span>
         </div>
         <transition-group name="pop" tag="ul">
@@ -45,15 +45,15 @@
             <span class="flex-1 text-sm truncate text-gray-700 dark:text-gray-200" @dblclick="remove(t)">
               {{ t.text }}
             </span>
-            <button class="opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-500 text-xs leading-none" @click="remove(t)">✕</button>
+            <button class="opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-500 leading-none grid place-items-center" @click="remove(t)"><AppIcon name="x" class="w-3 h-3" /></button>
           </li>
         </transition-group>
       </template>
 
-      <!-- ✅ 待办事项 -->
+      <!-- 待办事项 -->
       <template v-if="todoItems.length">
         <div class="mt-2 mb-1 flex items-center gap-1">
-          <span class="text-xs font-bold text-indigo-500">✅ 待办事项</span>
+          <span class="text-xs font-bold text-indigo-500 flex items-center gap-1"><AppIcon name="check-circle" class="w-3.5 h-3.5" /> 待办事项</span>
         </div>
         <transition-group name="pop" tag="ul">
           <li v-for="t in todoItems" :key="t.id" class="group flex items-center gap-2 py-1.5">
@@ -68,21 +68,21 @@
               {{ t.text }}
             </span>
             <span class="text-[10px] shrink-0" :class="priorityText[t.priority]">{{ priorityLabel[t.priority] }}</span>
-            <button class="opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-500 text-xs leading-none" @click="remove(t)">✕</button>
+            <button class="opacity-0 group-hover:opacity-100 text-gray-300 hover:text-red-500 leading-none grid place-items-center" @click="remove(t)"><AppIcon name="x" class="w-3 h-3" /></button>
           </li>
         </transition-group>
       </template>
 
       <!-- 空状态 -->
       <div v-if="!todos.length" class="mt-3 text-center py-4 text-xs text-gray-400">
-        今天还没有计划，添加一个吧 🌟
+        今天还没有计划，添加一个吧
       </div>
     </div>
 
     <!-- 快速添加 -->
-    <div class="mt-3 pt-3 border-t border-gray-100 dark:border-gray-800">
+    <div class="mt-3 pt-3 border-t border-gray-100 dark:border-gray-800 shrink-0">
       <div class="flex items-center gap-1.5 rounded-lg bg-gray-50 dark:bg-gray-800 px-2.5 py-1.5">
-        <span class="text-xs">{{ newType === 'goal' ? '🎯' : '✅' }}</span>
+        <AppIcon :name="newType === 'goal' ? 'target' : 'check-circle'" class="w-3.5 h-3.5 shrink-0" :class="newType === 'goal' ? 'text-amber-500' : 'text-indigo-500'" />
         <input v-model="newText" @keyup.enter="addCurrent"
           class="flex-1 min-w-0 bg-transparent text-sm outline-none placeholder:text-gray-400"
           :placeholder="newType === 'goal' ? '添加今日目标...' : '添加待办事项...'" />
@@ -90,7 +90,7 @@
           :class="priorityDot[newPriority]" :title="'优先级：' + priorityFullLabel[newPriority]"
           @click="cyclePriority"></button>
         <button class="text-xs shrink-0 text-gray-400 hover:text-amber-500" title="切换类型" @click="toggleNewType">
-          🔄
+          ⇄
         </button>
         <button class="text-sm shrink-0 text-primary-500 hover:text-primary-600 font-bold" @click="addCurrent">＋</button>
       </div>
@@ -102,6 +102,8 @@
 import { ref, computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { useDailyPlan } from '@/composables/useDailyPlan';
+import { messageAlert } from '@/composables/useMessage';
+import AppIcon from '@/components/AppIcon.vue';
 
 const router = useRouter();
 
@@ -135,9 +137,9 @@ const newType = ref('todo');
 const newPriority = ref('mid');
 const priorityCycle = ['high', 'mid', 'low'];
 
-function addCurrent() {
+async function addCurrent() {
   if (!add(newText.value, newType.value, newPriority.value)) {
-    if (newType.value === 'goal') alert('今日目标最多设置 3 项，专注才是王道 💪');
+    if (newType.value === 'goal') await messageAlert('今日目标最多设置 3 项，专注才是王道', { type: 'warning' });
     return;
   }
   newText.value = '';

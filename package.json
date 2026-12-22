@@ -7,16 +7,24 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "start": "cd backend && node src/server.js"
   },
   "dependencies": {
+    "@vueup/vue-quill": "^1.2.0",
     "@vueuse/core": "^11.1.0",
     "axios": "^1.7.7",
     "dayjs": "^1.11.13",
+    "dompurify": "^3.4.17",
     "highlight.js": "^11.10.0",
     "katex": "^0.16.11",
     "marked": "^14.1.2",
+    "marked-katex-extension": "^5.1.13",
+    "mermaid": "^12.2.0",
     "pinia": "^2.2.4",
+    "quill": "^1.3.7",
     "vue": "^3.5.40",
     "vue-router": "^4.4.5"
   },
@@ -24,12 +32,19 @@
     "@babel/core": "^7.29.7",
     "@vitejs/plugin-vue": "^6.0.8",
     "autoprefixer": "^10.6.1",
+    "eslint": "^9.39.5",
+    "eslint-plugin-vue": "^10.14.0",
+    "globals": "^17.15.1",
     "postcss": "^8.5.28",
     "tailwindcss": "^3.4.19",
     "vite": "^8.1.5",
-    "vite-plugin-vue-devtools": "^8.1.5"
+    "vite-plugin-vue-devtools": "^8.1.5",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": "^22.18.0 || >=24.12.0"
+  },
+  "allowScripts": {
+    "vue-demi@0.14.10": true
   }
 }

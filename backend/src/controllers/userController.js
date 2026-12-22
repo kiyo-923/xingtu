@@ -56,9 +56,7 @@ export async function search(req, res, next) {
         ...u.toJSON(),
         articleCount: countMap[u.id] || 0,
         isFollowing: followSet.has(u.id),
-      }))
-      // 排除当前登录用户自己
-      .filter((u) => u.id !== req.user?.id);
+      }));
 
     // 文章多的用户排前面，其次注册早的
     list.sort((a, b) => b.articleCount - a.articleCount || a.id - b.id);

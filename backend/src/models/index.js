@@ -17,9 +17,26 @@ export const User = sequelize.define('User', {
   },
   status: { type: DataTypes.ENUM('active', 'banned'), defaultValue: 'active' },
   emailVerified: { type: DataTypes.BOOLEAN, defaultValue: false },
+  phone: { type: DataTypes.STRING(20) },
   preferences: { type: DataTypes.JSON, defaultValue: {} },
+  // 作者评论审核开关：开启后其作品下的评论自动通过，无需审核
+  autoApproveComments: { type: DataTypes.BOOLEAN, defaultValue: false },
   lastLoginAt: { type: DataTypes.DATE },
 }, { tableName: 'users' });
+
+// ============ 登录记录 ============
+export const LoginLog = sequelize.define('LoginLog', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  userId: { type: DataTypes.INTEGER, allowNull: false },
+  ip: { type: DataTypes.STRING(50) },
+  userAgent: { type: DataTypes.STRING(500) },
+  location: { type: DataTypes.STRING(200) },
+  status: {
+    type: DataTypes.ENUM('success', 'failed'),
+    defaultValue: 'success',
+  },
+  message: { type: DataTypes.STRING(200) },
+}, { tableName: 'login_logs' });
 
 // ============ 分类 ============
 export const Category = sequelize.define('Category', {
@@ -45,13 +62,36 @@ export const Article = sequelize.define('Article', {
   slug: { type: DataTypes.STRING(200), allowNull: false, unique: true },
   summary: { type: DataTypes.TEXT },
   content: { type: DataTypes.TEXT('long'), allowNull: false },
-  cover: { type: DataTypes.STRING(500) },
+  extraContent: { type: DataTypes.TEXT('long') },   // 副内容：图片/视频/链接等富媒体扩展
+  cover: {
+    type: DataTypes.STRING(500),
+    get() {
+      const raw = this.getDataValue('cover');
+      if (!raw) return null;
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed[0] || null;
+        return raw;
+      } catch {
+        return raw;
+      }
+    },
+    set(val) {
+      if (Array.isArray(val)) {
+        this.setDataValue('cover', val[0] || null);
+      } else if (typeof val === 'string' && val.trim()) {
+        this.setDataValue('cover', val.trim());
+      } else {
+        this.setDataValue('cover', null);
+      }
+    },
+  },
   type: {
     type: DataTypes.ENUM('note', 'method', 'resource', 'review', 'qa'),
     defaultValue: 'note',
   },
   status: {
-    type: DataTypes.ENUM('draft', 'published', 'private', 'scheduled'),
+    type: DataTypes.ENUM('draft', 'published', 'private', 'scheduled', 'pending'),
     defaultValue: 'draft',
   },
   isTop: { type: DataTypes.BOOLEAN, defaultValue: false },
@@ -71,6 +111,10 @@ export const Article = sequelize.define('Article', {
 }, {
   tableName: 'articles',
   paranoid: true,        // 软删除（回收站）
+  // 默认查询不带出密码列，避免在列表/详情等响应中意外泄露；
+  // 需要校验密码时显式使用 Article.scope('withSecret')
+  defaultScope: { attributes: { exclude: ['password'] } },
+  scopes: { withSecret: {} },
   indexes: [
     { fields: ['status', 'published_at'] },
     { fields: ['category_id'] },
@@ -93,10 +137,16 @@ export const Comment = sequelize.define('Comment', {
   userId: { type: DataTypes.INTEGER, allowNull: false },
   parentId: { type: DataTypes.INTEGER },
   status: {
-    type: DataTypes.ENUM('pending', 'approved', 'rejected'),
+    type: DataTypes.ENUM('pending', 'approved', 'rejected', 'flagged'),
     defaultValue: 'approved',
   },
   likeCount: { type: DataTypes.INTEGER, defaultValue: 0 },
+  isPinned: { type: DataTypes.BOOLEAN, defaultValue: false },
+  // 恶意评论治理（admin 检测）
+  isMalicious: { type: DataTypes.BOOLEAN, defaultValue: false },
+  maliciousReason: { type: DataTypes.STRING(200) },
+  flaggedBy: { type: DataTypes.INTEGER },
+  flaggedAt: { type: DataTypes.DATE },
 }, { tableName: 'comments' });
 
 // ============ 点赞 ============
@@ -104,7 +154,7 @@ export const Like = sequelize.define('Like', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
   userId: { type: DataTypes.INTEGER, allowNull: false },
   targetType: {
-    type: DataTypes.ENUM('article', 'comment', 'question', 'answer'),
+    type: DataTypes.ENUM('article', 'comment', 'question', 'answer', 'moment'),
     allowNull: false,
   },
   targetId: { type: DataTypes.INTEGER, allowNull: false },
@@ -122,6 +172,17 @@ export const Collection = sequelize.define('Collection', {
 }, {
   tableName: 'collections',
   indexes: [{ unique: true, fields: ['user_id', 'article_id'] }],
+});
+
+// ============ 阅读笔记 ============
+export const ArticleNote = sequelize.define('ArticleNote', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  userId: { type: DataTypes.INTEGER, allowNull: false },
+  articleId: { type: DataTypes.INTEGER, allowNull: false },
+  content: { type: DataTypes.TEXT, allowNull: false },
+}, {
+  tableName: 'article_notes',
+  indexes: [{ fields: ['user_id', 'article_id'] }],
 });
 
 // ============ 关注 ============
@@ -257,7 +318,22 @@ export const Series = sequelize.define('Series', {
   userId: { type: DataTypes.INTEGER, allowNull: false },
 }, { tableName: 'series' });
 
-// ============ 多媒体 ============
+// ============ 生活动态（朋友圈/时刻） ============
+export const Moment = sequelize.define('Moment', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  userId: { type: DataTypes.INTEGER, allowNull: false },
+  content: { type: DataTypes.TEXT },
+  images: { type: DataTypes.JSON, defaultValue: [] },
+  video: { type: DataTypes.STRING(500) },
+  audio: { type: DataTypes.STRING(500) },
+  mood: { type: DataTypes.STRING(50) },
+  location: { type: DataTypes.STRING(200) },
+  likes: { type: DataTypes.INTEGER, defaultValue: 0 },
+  comments: { type: DataTypes.INTEGER, defaultValue: 0 },
+  status: { type: DataTypes.ENUM('published', 'deleted'), defaultValue: 'published' },
+}, { tableName: 'moments' });
+
+// ============ 相册 ============
 export const Gallery = sequelize.define('Gallery', {
   id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
   title: { type: DataTypes.STRING(200), allowNull: false },
@@ -272,6 +348,53 @@ export const Gallery = sequelize.define('Gallery', {
   sortOrder: { type: DataTypes.INTEGER, defaultValue: 0 },
   userId: { type: DataTypes.INTEGER, allowNull: false },
 }, { tableName: 'galleries' });
+
+// ============ 站点公告 ============
+export const Announcement = sequelize.define('Announcement', {
+  id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  title: { type: DataTypes.STRING(200), allowNull: false },
+  content: { type: DataTypes.TEXT, allowNull: false },
+  // 类型决定颜色：info(蓝) / warning(橙) / success(绿) / error(红) / maintenance(紫 - 系统维护)
+  type: {
+    type: DataTypes.ENUM('info', 'warning', 'success', 'error', 'maintenance'),
+    defaultValue: 'info',
+  },
+  link: { type: DataTypes.STRING(500) },
+  linkText: { type: DataTypes.STRING(50) },
+  // 定时展示：startAt 之前不显示，endAt 之后不显示；null 表示不限制
+  startAt: { type: DataTypes.DATE },
+  endAt: { type: DataTypes.DATE },
+  // 手动开关，优先级高于时间
+  isActive: { type: DataTypes.BOOLEAN, defaultValue: true },
+  // 越大越靠前
+  priority: { type: DataTypes.INTEGER, defaultValue: 0 },
+  // 是否允许用户关闭（点 × 不再出现）
+  dismissible: { type: DataTypes.BOOLEAN, defaultValue: true },
+  // 是否只对登录用户展示
+  loginOnly: { type: DataTypes.BOOLEAN, defaultValue: false },
+  // 强制阅读：登录用户必须确认后才能关闭横幅，不可点外部关闭
+  forceRead: { type: DataTypes.BOOLEAN, defaultValue: false },
+  userId: { type: DataTypes.INTEGER },
+}, { tableName: 'announcements' });
+
+// 公告已读记录（多对多：Announcement <-> User）
+export const AnnouncementRead = sequelize.define('AnnouncementRead', {
+  announcementId: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    field: 'announcement_id',
+  },
+  userId: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    field: 'user_id',
+  },
+}, {
+  tableName: 'announcement_reads',
+  indexes: [
+    { unique: true, fields: ['announcement_id', 'user_id'] },
+  ],
+});
 
 // ============ 站点设置 ============
 export const Setting = sequelize.define('Setting', {
@@ -300,6 +423,14 @@ User.hasMany(Like, { foreignKey: 'userId' });
 User.hasMany(Collection, { foreignKey: 'userId' });
 Collection.belongsTo(Article, { foreignKey: 'articleId', as: 'article' });
 User.hasMany(Follow, { foreignKey: 'userId' });
+User.hasMany(ArticleNote, { foreignKey: 'userId', as: 'notes' });
+Article.hasMany(ArticleNote, { foreignKey: 'articleId', as: 'notes' });
+ArticleNote.belongsTo(Article, { foreignKey: 'articleId', as: 'article' });
+ArticleNote.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+
+// 登录记录关联
+User.hasMany(LoginLog, { foreignKey: 'userId', as: 'loginLogs' });
+LoginLog.belongsTo(User, { foreignKey: 'userId' });
 
 Roadmap.hasMany(RoadmapProgress, { foreignKey: 'roadmapId' });
 RoadmapProgress.belongsTo(Roadmap, { foreignKey: 'roadmapId', as: 'roadmap' });
@@ -326,9 +457,22 @@ Article.belongsTo(Series, { foreignKey: 'seriesId', as: 'series' });
 User.hasMany(Gallery, { foreignKey: 'userId', as: 'galleries' });
 Gallery.belongsTo(User, { foreignKey: 'userId', as: 'author' });
 
+User.hasMany(Moment, { foreignKey: 'userId', as: 'moments' });
+Moment.belongsTo(User, { foreignKey: 'userId', as: 'author' });
+
+User.hasMany(Announcement, { foreignKey: 'userId', as: 'announcements' });
+Announcement.belongsTo(User, { foreignKey: 'userId', as: 'author' });
+
+// 公告已读记录关联
+Announcement.hasMany(AnnouncementRead, { foreignKey: 'announcementId', as: 'reads' });
+AnnouncementRead.belongsTo(Announcement, { foreignKey: 'announcementId' });
+User.hasMany(AnnouncementRead, { foreignKey: 'userId' });
+AnnouncementRead.belongsTo(User, { foreignKey: 'userId' });
+
 export default {
   sequelize, User, Category, Tag, Article, ArticleTag,
   Comment, Like, Collection, Follow, Roadmap, RoadmapProgress,
   Resource, Question, Answer, CheckIn, Notification, Setting,
-  Media, Series, Gallery,
+  Media, Series, Gallery, Moment, LoginLog, Announcement, AnnouncementRead,
+  ArticleNote,
 };

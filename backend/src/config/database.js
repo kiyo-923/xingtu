@@ -64,12 +64,23 @@ async function cleanupBackupTables() {
 // 数据库迁移：为已有表添加新字段
 async function migrate() {
   await cleanupBackupTables();
+  // User 表新增字段
+  await addColumnIfNotExists('users', 'phone', { type: DataTypes.STRING(20) });
   // Article 表新增字段（全新部署时 sync 已建好，此处仅给旧表补列）
   await addColumnIfNotExists('articles', 'scheduled_at', { type: DataTypes.DATE });
   await addColumnIfNotExists('articles', 'password', { type: DataTypes.STRING(100) });
   await addColumnIfNotExists('articles', 'series_id', { type: DataTypes.INTEGER });
   await addColumnIfNotExists('articles', 'series_order', { type: DataTypes.INTEGER, defaultValue: 0 });
   await addColumnIfNotExists('articles', 'deleted_at', { type: DataTypes.DATE });
+  await addColumnIfNotExists('articles', 'extra_content', { type: DataTypes.TEXT('long') });
+  await addColumnIfNotExists('comments', 'is_pinned', { type: DataTypes.BOOLEAN, defaultValue: false });
+  await addColumnIfNotExists('comments', 'is_malicious', { type: DataTypes.BOOLEAN, defaultValue: false });
+  await addColumnIfNotExists('comments', 'malicious_reason', { type: DataTypes.STRING(200) });
+  await addColumnIfNotExists('comments', 'flagged_by', { type: DataTypes.INTEGER });
+  await addColumnIfNotExists('comments', 'flagged_at', { type: DataTypes.DATE });
+  await addColumnIfNotExists('users', 'auto_approve_comments', { type: DataTypes.BOOLEAN, defaultValue: false });
+  // Announcement 表新增字段
+  await addColumnIfNotExists('announcements', 'force_read', { type: DataTypes.BOOLEAN, defaultValue: false });
 }
 
 export async function connectDB() {

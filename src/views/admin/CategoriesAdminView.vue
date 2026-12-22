@@ -5,10 +5,16 @@
       <button class="btn-primary text-sm" @click="openDialog()">+ 新建分类</button>
     </div>
 
+    <BatchBar v-if="selected.length" :count="selected.length" @clear="clear" @confirm="removeSelected" />
+
     <div class="card overflow-hidden">
       <table class="w-full text-sm">
         <thead class="bg-gray-50 dark:bg-gray-800 text-left">
           <tr>
+            <th class="px-3 py-3 w-10">
+              <input type="checkbox" :checked="allSelected(list)" @change="toggleAll(list)"
+                class="accent-primary-600 w-4 h-4 cursor-pointer" />
+            </th>
             <th class="px-4 py-3">名称</th>
             <th class="px-4 py-3">Slug</th>
             <th class="px-4 py-3">文章数</th>
@@ -17,6 +23,10 @@
         </thead>
         <tbody>
           <tr v-for="c in list" :key="c.id" class="border-t border-gray-100 dark:border-gray-700">
+            <td class="px-3 py-3">
+              <input type="checkbox" :checked="isSelected(c)" @change="toggle(c)"
+                class="accent-primary-600 w-4 h-4 cursor-pointer" />
+            </td>
             <td class="px-4 py-3">{{ c.name }}</td>
             <td class="px-4 py-3 text-gray-400">{{ c.slug }}</td>
             <td class="px-4 py-3">{{ c.articleCount }}</td>
@@ -50,14 +60,19 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { categoryApi } from '@/api';
+import { messageAlert, messageConfirm } from '@/composables/useMessage';
+import { useSelection } from '@/composables/useSelection';
+import BatchBar from '@/components/BatchBar.vue';
 
 const list = ref([]);
 const dialog = ref(false);
 const editing = ref(null);
 const form = ref({ name: '', slug: '', description: '', sort: 0 });
+const { selected, isSelected, toggle, toggleAll, clear, allSelected } = useSelection();
 
 async function load() {
   list.value = await categoryApi.list();
+  clear();
 }
 
 function openDialog(c) {
@@ -79,13 +94,26 @@ async function save() {
 }
 
 async function remove(id) {
-  if (!confirm('确定删除？')) return;
+  if (!(await messageConfirm('确定删除？'))) return;
   try {
     await categoryApi.remove(id);
     await load();
   } catch (e) {
-    alert(e.message);
+    await messageAlert(e.message, { type: 'error' });
   }
+}
+
+async function removeSelected() {
+  const ids = [...selected.value];
+  if (!ids.length) return;
+  if (!(await messageConfirm(`确定删除选中的 ${ids.length} 项？删除后不可恢复。`))) return;
+  let ok = 0, fail = 0;
+  for (const id of ids) {
+    try { await categoryApi.remove(id); ok++; } catch { fail++; }
+  }
+  clear();
+  await load();
+  if (fail) await messageAlert(`已删除 ${ok} 项，${fail} 项失败`, { type: 'warning' });
 }
 
 onMounted(load);

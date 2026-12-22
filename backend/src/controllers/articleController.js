@@ -1,16 +1,86 @@
 import { Op } from 'sequelize';
 import {
-  Article, User, Category, Tag, Like, Collection,
+  Article, User, Category, Tag, Like, Collection, Setting, Follow, ArticleNote, Series,
 } from '../models/index.js';
 import {
   makeSlug, calcReadingTime, success, fail, paginate,
 } from '../utils/helpers.js';
+import { create as createNotification } from './notificationController.js';
+
+// 允许通过 PUT /articles/:id 更新的字段白名单
+// 排除 userId / slug / publishedAt / 各类统计数，防止越权转移归属或篡改数据
+const UPDATABLE_FIELDS = [
+  'title', 'summary', 'content', 'extraContent', 'cover', 'type',
+  'categoryId', 'isTop', 'isFeatured', 'status', 'scheduledAt',
+  'password', 'seriesId', 'seriesOrder',
+];
+
+// 详情页/解锁接口共用的关联查询
+const DETAIL_INCLUDE = [
+  { model: User, as: 'author', attributes: ['id', 'username', 'nickname', 'avatar', 'bio'] },
+  { model: Category, as: 'category' },
+  { model: Tag, as: 'tags', through: { attributes: [] } },
+  { model: Series, as: 'series', attributes: ['id', 'title', 'slug', 'cover', 'description'] },
+];
+
+// 统一出口：剔除 password，只暴露 hasPassword；locked 时不返回正文
+function toClientArticle(article, { locked = false } = {}) {
+  const json = article.toJSON();
+  const hasPassword = !!json.password;
+  delete json.password;
+  json.hasPassword = hasPassword;
+  if (locked) {
+    json.locked = true;
+    delete json.content;
+    delete json.extraContent;
+  }
+  return json;
+}
+
+
+// 我的文章列表（后台用）：admin 看全部，普通用户只看自己的
+export async function myList(req, res, next) {
+  try {
+    const { page, pageSize, offset, limit } = paginate(req.query);
+    const { status, keyword } = req.query;
+
+    const where = {};
+    // mine=1：强制只看当前登录用户自己的文章（管理员也一样）
+    const mine = req.query.mine === '1' || req.query.mine === 'true';
+    if (mine || req.user.role !== 'admin') {
+      where.userId = req.user.id;
+    }
+    if (status) where.status = status;
+    if (keyword) {
+      where.title = { [Op.like]: `%${keyword}%` };
+    }
+
+    const include = [
+      { model: User, as: 'author', attributes: ['id', 'username', 'nickname', 'avatar'] },
+      { model: Category, as: 'category', attributes: ['id', 'name', 'slug'] },
+      { model: Tag, as: 'tags', through: { attributes: [] } },
+    ];
+
+    const { rows, count } = await Article.findAndCountAll({
+      where, include, order: [['updatedAt', 'DESC']], offset, limit,
+    });
+
+    success(res, {
+      list: rows, total: count, page, pageSize,
+      totalPages: Math.ceil(count / pageSize),
+    });
+  } catch (err) { next(err); }
+}
 
 export async function archive(req, res, next) {
   try {
     const articles = await Article.findAll({
       where: { status: 'published' },
-      attributes: ['id', 'title', 'slug', 'publishedAt'],
+      attributes: ['id', 'title', 'slug', 'publishedAt', 'createdAt'],
+      include: [
+        { model: Category, as: 'category', attributes: ['id', 'name', 'slug'] },
+        { model: Tag, as: 'tags', attributes: ['id', 'name', 'slug'], through: { attributes: [] } },
+      ],
       order: [['publishedAt', 'DESC']],
     });
     const groups = {};
@@ -21,6 +91,8 @@ export async function archive(req, res, next) {
       groups[key].push({
         id: a.id, title: a.title, slug: a.slug,
         date: a.publishedAt || a.createdAt,
+        category: a.category ? { id: a.category.id, name: a.category.name, slug: a.category.slug } : null,
+        tags: (a.tags || []).map((t) => ({ id: t.id, name: t.name, slug: t.slug })),
       });
     }
     const list = Object.entries(groups).map(([key, items]) => {
@@ -39,9 +111,36 @@ export async function author(req, res, next) {
       : { username: idOrUsername };
     const author = await User.findOne({
       where,
-      attributes: ['id', 'username', 'nickname', 'avatar', 'bio', 'socialLinks'],
+      attributes: ['id', 'username', 'nickname', 'avatar', 'bio', 'socialLinks', 'preferences', 'role'],
     });
     if (!author) return fail(res, '作者不存在', 404, 404);
+
+    // 主页隐私：仅本人和管理员可访问已设为私密的主页
+    const isSelf = req.user?.id === author.id;
+    const isAdmin = req.user?.role === 'admin';
+    if (author.preferences?.privacy?.publicProfile === false && !isSelf && !isAdmin) {
+      return fail(res, '该用户已开启主页隐私保护', 403, 403);
+    }
+
+    const authorData = author.toJSON();
+    delete authorData.preferences;
+    delete authorData.role;
+
+    const privacy = {
+      publicProfile: true,
+      showCollections: false,
+      showLikes: false,
+      showNotes: false,
+      showFollows: false,
+      ...(author.preferences?.privacy || {}),
+    };
+    const canViewAll = isSelf || isAdmin;
+    const permissions = {
+      collections: canViewAll || privacy.showCollections === true,
+      likes: canViewAll || privacy.showLikes === true,
+      notes: canViewAll || privacy.showNotes === true,
+      follows: canViewAll || privacy.showFollows === true,
+    };
 
     const { page, pageSize, offset, limit } = paginate(req.query);
     const { rows, count } = await Article.findAndCountAll({
@@ -54,11 +153,135 @@ export async function author(req, res, next) {
       offset, limit, distinct: true,
     });
 
+    const articleAttrs = [
+      'id', 'title', 'slug', 'cover', 'summary', 'publishedAt', 'createdAt',
+      'readingTime', 'viewCount', 'likeCount',
+    ];
+    const articleInclude = [
+      { model: Category, as: 'category', attributes: ['id', 'name', 'slug'] },
+      { model: Tag, as: 'tags', attributes: ['id', 'name', 'slug'], through: { attributes: [] } },
+      { model: User, as: 'author', attributes: ['id', 'username', 'nickname', 'avatar'] },
+    ];
+
+    const [collectionCount, likeCount, noteCount, followingCount, followerCount] = await Promise.all([
+      Collection.count({ where: { userId: author.id } }),
+      Like.count({ where: { userId: author.id, targetType: 'article' } }),
+      ArticleNote.count({ where: { userId: author.id } }),
+      Follow.count({ where: { userId: author.id, targetType: 'user' } }),
+      Follow.count({ where: { targetType: 'user', targetId: author.id } }),
+    ]);
+
+    let collections = null;
+    if (permissions.collections) {
+      const collectionRows = await Collection.findAll({
+        where: { userId: author.id },
+        order: [['createdAt', 'DESC']],
+        limit: 50,
+      });
+      const ids = collectionRows.map((r) => r.articleId);
+      const collectedArticles = ids.length
+        ? await Article.findAll({
+          where: { id: ids, status: 'published' },
+          attributes: articleAttrs,
+          include: articleInclude,
+        })
+        : [];
+      const map = Object.fromEntries(collectedArticles.map((a) => [a.id, a]));
+      collections = ids.map((id) => map[id]).filter(Boolean);
+    }
+
+    let likes = null;
+    if (permissions.likes) {
+      const likeRows = await Like.findAll({
+        where: { userId: author.id, targetType: 'article' },
+        order: [['createdAt', 'DESC']],
+        limit: 50,
+      });
+      const ids = likeRows.map((r) => r.targetId);
+      if (ids.length) {
+        const likedArticles = await Article.findAll({
+          where: { id: ids, status: 'published' },
+          attributes: articleAttrs,
+          include: articleInclude,
+        });
+        const map = Object.fromEntries(likedArticles.map((a) => [a.id, a]));
+        likes = ids.map((id) => map[id]).filter(Boolean);
+      } else {
+        likes = [];
+      }
+    }
+
+    let notes = null;
+    if (permissions.notes) {
+      const noteRows = await ArticleNote.findAll({
+        where: { userId: author.id },
+        order: [['updatedAt', 'DESC']],
+        limit: 50,
+      });
+      const noteArticleIds = [...new Set(noteRows.map((n) => n.articleId))];
+      const noteArticles = noteArticleIds.length
+        ? await Article.findAll({
+          where: { id: noteArticleIds, status: 'published' },
+          attributes: ['id', 'title', 'slug', 'cover'],
+        })
+        : [];
+      const map = Object.fromEntries(noteArticles.map((a) => [a.id, a]));
+      notes = noteRows
+        .filter((n) => map[n.articleId])
+        .map((n) => ({
+          id: n.id,
+          content: n.content,
+          createdAt: n.createdAt,
+          updatedAt: n.updatedAt,
+          article: map[n.articleId],
+        }));
+    }
+
+    let following = null;
+    let followers = null;
+    if (permissions.follows) {
+      const [followingRows, followerRows] = await Promise.all([
+        Follow.findAll({
+          where: { userId: author.id, targetType: 'user' },
+          order: [['createdAt', 'DESC']],
+          limit: 100,
+        }),
+        Follow.findAll({
+          where: { targetType: 'user', targetId: author.id },
+          order: [['createdAt', 'DESC']],
+          limit: 100,
+        }),
+      ]);
+      const userIds = [...new Set([
+        ...followingRows.map((r) => r.targetId),
+        ...followerRows.map((r) => r.userId),
+      ])];
+      const users = userIds.length
+        ? await User.findAll({
+          where: { id: userIds },
+          attributes: ['id', 'username', 'nickname', 'avatar', 'bio'],
+        })
+        : [];
+      const userMap = Object.fromEntries(users.map((u) => [u.id, u]));
+      following = followingRows.map((r) => userMap[r.targetId]).filter(Boolean);
+      followers = followerRows.map((r) => userMap[r.userId]).filter(Boolean);
+    }
+
     success(res, {
-      author,
+      author: authorData,
       list: rows,
       total: count, page, pageSize,
       totalPages: Math.ceil(count / pageSize),
+      permissions,
+      stats: {
+        articles: count,
+        collections: permissions.collections ? collectionCount : null,
+        likes: permissions.likes ? likeCount : null,
+        notes: permissions.notes ? noteCount : null,
+        following: permissions.follows ? followingCount : null,
+        followers: permissions.follows ? followerCount : null,
+      },
+      sections: { collections, likes, notes, following, followers },
     });
   } catch (err) { next(err); }
 }
@@ -110,18 +333,33 @@ export async function detail(req, res, next) {
   try {
     const { idOrSlug } = req.params;
     const where = /^\d+$/.test(idOrSlug) ? { id: idOrSlug } : { slug: idOrSlug };
-    const article = await Article.findOne({
+    const article = await Article.scope('withSecret').findOne({
       where,
-      include: [
-        { model: User, as: 'author', attributes: ['id', 'username', 'nickname', 'avatar', 'bio'] },
-        { model: Category, as: 'category' },
-        { model: Tag, as: 'tags', through: { attributes: [] } },
-      ],
+      include: DETAIL_INCLUDE,
     });
     if (!article) return fail(res, '文章不存在', 404, 404);
 
+    // 非已发布文章：仅作者本人或管理员可查看，其余返回 404
+    const isPublished = article.status === 'published';
+    const isOwner = req.user && (article.userId === req.user.id);
+    const isAdmin = req.user && req.user.role === 'admin';
+    if (!isPublished && !isOwner && !isAdmin) {
+      return fail(res, '文章不存在', 404, 404);
+    }
+
     article.viewCount += 1;
     await article.save();
+
+    // 查询当前用户的点赞/收藏状态
+    let liked = false, collected = false;
+    if (req.user) {
+      [liked, collected] = await Promise.all([
+        Like.count({ where: { userId: req.user.id, targetType: 'article', targetId: article.id } }),
+        Collection.count({ where: { userId: req.user.id, articleId: article.id } }),
+      ]);
+      liked = !!liked;
+      collected = !!collected;
+    }
 
     const related = await Article.findAll({
       where: {
@@ -134,7 +372,6 @@ export async function detail(req, res, next) {
       attributes: ['id', 'title', 'slug', 'cover', 'summary', 'publishedAt'],
     });
 
-    // 上一篇 / 下一篇
     const [prev, next] = await Promise.all([
       Article.findOne({
         where: {
@@ -156,7 +393,11 @@ export async function detail(req, res, next) {
       }),
     ]);
 
-    success(res, { article, related, prev, next });
+    success(res, {
+      // 有密码且非作者/管理员：不返回正文，前端凭 verify-password 解锁
+      article: { ...toClientArticle(article, { locked: !!article.password && !isOwner && !isAdmin }), liked, collected },
+      related, prev, next,
+    });
   } catch (err) { next(err); }
 }
 
@@ -165,22 +406,31 @@ export async function create(req, res, next) {
     const {
       title, summary, content, cover, type,
       categoryId, tags = [], isTop, isFeatured, status = 'draft',
-      scheduledAt, password, seriesId, seriesOrder,
+      scheduledAt, password, seriesId, seriesOrder, extraContent,
     } = req.body;
 
-    if (!title || !content) return fail(res, '标题和内容不能为空');
+    if (!title || (!content && !extraContent)) return fail(res, '标题和内容不能为空');
+
+    // 新前端只写 extraContent（富文本），向后兼容：extraContent 非空时同步给 content
+    const finalContent = content || extraContent || '';
+
+    // 开启文章审核时，普通用户发布需先进入待审核
+    const reviewSetting = await Setting.findOne({ where: { key: 'articleReview' } });
+    const needReview = reviewSetting?.value === '1' && req.user.role !== 'admin';
+    const finalStatus = (needReview && status === 'published') ? 'pending' : status;
 
     const article = await Article.create({
       title,
       slug: makeSlug(title),
-      summary: summary || content.slice(0, 150),
-      content, cover, type, categoryId,
+      summary: summary || finalContent.slice(0, 150),
+      content: finalContent, cover, type, categoryId,
+      extraContent: extraContent || null,
       isTop: !!isTop,
       isFeatured: !!isFeatured,
-      status,
-      readingTime: calcReadingTime(content),
-      publishedAt: status === 'published' ? new Date() : null,
-      scheduledAt: status === 'scheduled' ? scheduledAt : null,
+      status: finalStatus,
+      readingTime: calcReadingTime(finalContent),
+      publishedAt: finalStatus === 'published' ? new Date() : null,
+      scheduledAt: finalStatus === 'scheduled' ? scheduledAt : null,
       password: password || null,
       seriesId: seriesId || null,
       seriesOrder: seriesOrder || 0,
@@ -200,8 +450,8 @@ export async function create(req, res, next) {
       await article.setTags(tagRecords);
     }
 
-    success(res, article, '创建成功');
-  } catch (err) { next(err); }
+      success(res, toClientArticle(article), finalStatus === 'pending' ? '已提交审核，通过后自动发布' : '创建成功');
+    } catch (err) { next(err); }
 }
 
 export async function update(req, res, next) {
@@ -213,8 +463,27 @@ export async function update(req, res, next) {
       return fail(res, '无权操作', 403, 403);
     }
 
-    const { tags, ...data } = req.body;
-    if (data.content) data.readingTime = calcReadingTime(data.content);
+    const { tags } = req.body;
+    // 仅接收白名单字段，避免请求体直接覆盖 userId、统计数、slug 等敏感列
+    const data = {};
+    for (const field of UPDATABLE_FIELDS) {
+      if (req.body[field] !== undefined) data[field] = req.body[field];
+    }
+    // 新前端只写 extraContent（富文本正文），防止 content 空串清空数据库原有字段
+    if ((!data.content || String(data.content).trim() === '') && data.extraContent) {
+      data.content = data.extraContent;
+    }
+    if (data.content) data.readingTime = calcReadingTime(String(data.content));
+
+    // 开启文章审核时，普通用户发布需先进入待审核
+    if (data.status === 'published' && req.user.role !== 'admin') {
+      const reviewSetting = await Setting.findOne({ where: { key: 'articleReview' } });
+      if (reviewSetting?.value === '1') {
+        data.status = 'pending';
+        data.publishedAt = null;
+      }
+    }
+
     if (data.status === 'published' && !article.publishedAt) {
       data.publishedAt = new Date();
     }
@@ -237,7 +506,7 @@ export async function update(req, res, next) {
       await article.setTags(tagRecords);
     }
 
-    success(res, article, '更新成功');
+    success(res, toClientArticle(article), '更新成功');
   } catch (err) { next(err); }
 }
 
@@ -294,7 +563,6 @@ export async function myLikes(req, res, next) {
           offset, limit, distinct: true,
         })
       : { rows: [], count: 0 };
-    // 按点赞时间顺序排列
     const order = ids;
     rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
     success(res, {
@@ -322,6 +590,16 @@ export async function toggleLike(req, res, next) {
       await Like.create({ userId: req.user.id, targetType: 'article', targetId: article.id });
       article.likeCount += 1;
       await article.save();
+      if (article.userId !== req.user.id) {
+        const nickname = req.user.nickname || req.user.username;
+        createNotification(
+          article.userId,
+          'like',
+          `❤️ ${nickname} 点赞了你的文章`,
+          article.title.slice(0, 80),
+          `/article/${article.slug}`
+        );
+      }
       success(res, { liked: true, likeCount: article.likeCount });
     }
   } catch (err) { next(err); }
@@ -348,12 +626,21 @@ export async function toggleCollect(req, res, next) {
       });
       article.collectCount += 1;
       await article.save();
+      if (article.userId !== req.user.id) {
+        const nickname = req.user.nickname || req.user.username;
+        createNotification(
+          article.userId,
+          'collect',
+          `⭐ ${nickname} 收藏了你的文章`,
+          article.title.slice(0, 80),
+          `/article/${article.slug}`
+        );
+      }
       success(res, { collected: true });
     }
   } catch (err) { next(err); }
 }
 
-// ============ 草稿箱 ============
 export async function drafts(req, res, next) {
   try {
     const { page, pageSize, offset, limit } = paginate(req.query);
@@ -365,7 +652,6 @@ export async function drafts(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// ============ 回收站 ============
 export async function trash(req, res, next) {
   try {
     const { page, pageSize, offset, limit } = paginate(req.query);
@@ -378,7 +664,6 @@ export async function trash(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// 恢复软删除的文章
 export async function restore(req, res, next) {
   try {
     const article = await Article.findOne({
@@ -391,7 +676,6 @@ export async function restore(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// 彻底删除（从回收站清除）
 export async function destroy(req, res, next) {
   try {
     const article = await Article.findOne({
@@ -404,7 +688,6 @@ export async function destroy(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// 置顶 / 取消置顶
 export async function toggleTop(req, res, next) {
   try {
     const article = await Article.findByPk(req.params.id);
@@ -418,22 +701,36 @@ export async function toggleTop(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// 密码验证（读者访问受保护文章）
 export async function verifyPassword(req, res, next) {
   try {
-    const article = await Article.findOne({
+    const article = await Article.scope('withSecret').findOne({
       where: /^\d+$/.test(req.params.idOrSlug) ? { id: req.params.idOrSlug } : { slug: req.params.idOrSlug },
+      include: DETAIL_INCLUDE,
     });
     if (!article) return fail(res, '文章不存在', 404, 404);
-    if (!article.password) return success(res, { unlocked: true });
+    if (article.status !== 'published' && article.userId !== req.user?.id && req.user?.role !== 'admin') {
+      return fail(res, '文章不存在', 404, 404);
+    }
+    if (!article.password) return success(res, { unlocked: true, article: toClientArticle(article) });
+
     const { password } = req.body;
     if (!password) return fail(res, '请输入密码', 400, 400);
     if (password !== article.password) return fail(res, '密码错误', 403, 403);
-    success(res, { unlocked: true });
+
+    // 解锁成功：一次性返回完整正文与互动状态，前端无需再请求详情
+    let liked = false, collected = false;
+    if (req.user) {
+      const [likeCount, collectCount] = await Promise.all([
+        Like.count({ where: { userId: req.user.id, targetType: 'article', targetId: article.id } }),
+        Collection.count({ where: { userId: req.user.id, articleId: article.id } }),
+      ]);
+      liked = !!likeCount;
+      collected = !!collectCount;
+    }
+    success(res, { unlocked: true, article: { ...toClientArticle(article), liked, collected } });
   } catch (err) { next(err); }
 }
 
-// 作者数据统计
 export async function stats(req, res, next) {
   try {
     const uid = req.user.id;
@@ -453,12 +750,10 @@ export async function stats(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// 创作者中心：综合数据分析
 export async function creatorCenter(req, res, next) {
   try {
     const uid = req.user.id;
 
-    // 基础统计
     const [total, published, draft, views, likes, collects, comments] = await Promise.all([
       Article.count({ where: { userId: uid } }),
       Article.count({ where: { userId: uid, status: 'published' } }),
@@ -469,7 +764,6 @@ export async function creatorCenter(req, res, next) {
       Article.sum('commentCount', { where: { userId: uid } }),
     ]);
 
-    // 热门作品 Top 3
     const topArticles = await Article.findAll({
       where: { userId: uid, status: 'published' },
       attributes: ['id', 'title', 'slug', 'viewCount', 'likeCount', 'commentCount', 'publishedAt'],
@@ -478,7 +772,6 @@ export async function creatorCenter(req, res, next) {
       subQuery: false,
     });
 
-    // 近 14 天发布趋势
     const startDate = new Date();
     startDate.setDate(startDate.getDate() - 13);
     startDate.setHours(0, 0, 0, 0);
@@ -492,7 +785,6 @@ export async function creatorCenter(req, res, next) {
       attributes: ['publishedAt', 'viewCount', 'likeCount'],
     });
 
-    // 按 14 天日期分组：发布数 + 互动数（浏览+点赞）
     const trend = [];
     for (let i = 13; i >= 0; i--) {
       const d = new Date();
@@ -513,7 +805,6 @@ export async function creatorCenter(req, res, next) {
       });
     }
 
-    // 创作成就
     const achievements = [
       { key: 'first_post', name: '首次发布', icon: '✍️', unlocked: published >= 1, threshold: 1 },
       { key: 'five_posts', name: '五篇作品', icon: '📚', unlocked: published >= 5, threshold: 5 },
@@ -525,14 +816,12 @@ export async function creatorCenter(req, res, next) {
       { key: 'first_comment', name: '首条评论', icon: '💬', unlocked: comments >= 1, threshold: 1 },
     ];
 
-    // 创作者等级
     let level = { name: '新手', icon: '🌱', color: 'green', next: 3, progress: published };
     if (published >= 50) level = { name: '大师', icon: '👑', color: 'yellow', next: null, progress: 50 };
     else if (published >= 20) level = { name: '专家', icon: '🌟', color: 'purple', next: 50, progress: published };
     else if (published >= 10) level = { name: '达人', icon: '⚡', color: 'blue', next: 20, progress: published };
     else if (published >= 3) level = { name: '进阶', icon: '🚀', color: 'pink', next: 10, progress: published };
 
-    // 平均互动率（每篇文章平均浏览、点赞、评论）
     const avgViews = published ? Math.round((views || 0) / published) : 0;
     const avgLikes = published ? Math.round((likes || 0) / published) : 0;
 

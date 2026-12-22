@@ -1,5 +1,5 @@
 <template>
-  <div class="container-page py-10 max-w-3xl">
+  <div class="py-10">
     <h1 class="text-2xl font-bold mb-6">学习打卡</h1>
 
     <div class="grid grid-cols-3 gap-4 mb-8">
@@ -48,6 +48,7 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { checkInApi } from '@/api';
+import { messageAlert } from '@/composables/useMessage';
 
 const stats = ref({});
 const form = ref({ content: '', duration: 0 });
@@ -55,7 +56,11 @@ const submitting = ref(false);
 const today = new Date().toISOString().slice(0, 10);
 
 async function load() {
-  stats.value = await checkInApi.stats();
+  try {
+    stats.value = await checkInApi.stats();
+  } catch (e) {
+    messageAlert(e?.message || '打卡数据加载失败', { type: 'error' });
+  }
 }
 
 async function submit() {
@@ -64,6 +69,8 @@ async function submit() {
     await checkInApi.checkIn(form.value);
     form.value = { content: '', duration: 0 };
     await load();
+  } catch (e) {
+    messageAlert(e?.message || '打卡失败，请稍后重试', { type: 'error' });
   } finally {
     submitting.value = false;
   }

@@ -1,9 +1,8 @@
 <template>
   <transition name="slide-up">
     <button v-show="visible" @click="toTop"
-      class="fixed bottom-6 right-6 z-40 w-12 h-12 rounded-full shadow-lg grid place-items-center
-             text-white hover:scale-110 transition-transform"
-      style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%);"
+      class="fixed bottom-24 right-7 z-40 w-12 h-12 rounded-full shadow-lg grid place-items-center
+             bg-primary-600 text-white hover:scale-110 transition-transform"
       title="返回顶部">
       <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7" />

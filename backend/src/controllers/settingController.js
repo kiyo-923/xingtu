@@ -12,7 +12,8 @@ const DEFAULTS = {
   icp: '',
   analyticsId: '',
   socialLinks: JSON.stringify({ github: '', weibo: '', twitter: '', rss: '/rss.xml' }),
-  commentModeration: 'off', // off | manual
+  commentModeration: 'auto', // auto | manual
+  articleReview: '0', // 0 关闭 | 1 开启
   footerText: '© 2026 星途. All rights reserved.',
 };
 

@@ -45,6 +45,7 @@ export async function rssFeed(req, res) {
   }).join('\n');
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet href="/rss.xsl" type="text/xsl"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>星途 · 学习博客</title>
@@ -57,7 +58,16 @@ ${items}
   </channel>
 </rss>`;
 
-  res.set('Content-Type', 'application/rss+xml; charset=utf-8');
-  res.set('Cache-Control', 'public, max-age=600');
+  // 移除 helmet 的 CSP / nosniff，否则浏览器不会应用 <?xml-stylesheet?>（会显示原始 XML）
+  res.removeHeader('Content-Security-Policy');
+  res.removeHeader('X-Content-Type-Options');
+
+  // RSS 阅读器要标准的 application/rss+xml；浏览器直访时用 text/xml，
+  // 这样 <?xml-stylesheet?> 才会被应用，渲染成可读的文章列表页
+  const acceptsHtml = (req.headers.accept || '').includes('text/html');
+  res.set('Content-Type', acceptsHtml
+    ? 'text/xml; charset=utf-8'
+    : 'application/rss+xml; charset=utf-8');
+  res.set('Cache-Control', 'no-store');
   res.send(xml);
 }

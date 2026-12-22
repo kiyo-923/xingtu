@@ -1,8 +1,8 @@
 <template>
-  <div class="container-page py-10">
+  <div class="py-10">
     <header class="mb-8">
       <p class="text-sm text-gray-500 mb-1">
-        <router-link to="/tags" class="hover:text-primary-600">标签</router-link>
+        <span>标签</span>
         <span class="mx-1">/</span>
       </p>
       <h1 class="text-3xl font-bold">
@@ -11,11 +11,17 @@
       </h1>
     </header>
 
-    <div v-if="loading" class="grid md:grid-cols-2 gap-4">
+    <div v-if="loading" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
       <div v-for="i in 4" :key="i" class="card p-5 animate-pulse h-32"></div>
     </div>
+    <div v-else-if="error" class="text-center py-20 text-gray-400">
+      {{ error }}
+      <div class="mt-3">
+        <button class="btn-ghost border border-gray-200 dark:border-gray-700 text-sm" @click="load">重试</button>
+      </div>
+    </div>
     <div v-else-if="!list.length" class="text-center py-20 text-gray-400">该标签下暂无文章</div>
-    <div v-else class="grid md:grid-cols-2 gap-4">
+    <div v-else class="grid grid-cols-2 lg:grid-cols-4 gap-4">
       <ArticleCard v-for="a in list" :key="a.id" :article="a" />
     </div>
 
@@ -37,9 +43,11 @@ const loading = ref(true);
 const page = ref(1);
 const total = ref(0);
 const totalPages = ref(1);
+const error = ref('');
 
 async function load() {
   loading.value = true;
+  error.value = '';
   try {
     const slug = route.params.slug;
     tag.value = await tagApi.detail(slug);
@@ -47,6 +55,10 @@ async function load() {
     list.value = data.list;
     total.value = data.total;
     totalPages.value = data.totalPages;
+  } catch (e) {
+    list.value = [];
+    total.value = 0;
+    error.value = e?.message || '加载失败，请稍后重试';
   } finally {
     loading.value = false;
   }
